@@ -1,7 +1,7 @@
 # rr-skills
 
 A personal marketplace of [Claude Code](https://code.claude.com/docs) skills. It has one plugin,
-`rr-dev`, with two skills.
+`rr-dev`, with three skills.
 
 ## `/rr-dev:audit-pr <PR number>`
 
@@ -34,6 +34,20 @@ runs the verification commands, and answers in the pull request.
   `audit-pr` again.
 - `--new-branch` puts the fixes on a new branch from the default branch, for a pull request that is
   closed or will not be merged.
+
+## `/rr-dev:qa-feature <feature>`
+
+Tests a feature in the real app, against the business rules of the project. It writes the cases in
+`docs/qa/<feature>.md`, waits for you to approve them, runs them and reports what passes and what
+fails, with a screenshot or a file for each one.
+
+- **The rules decide, not the code.** Each case names the rule it comes from, with exact results.
+- **A separate agent runs them.** It is told not to read the code, and a script refuses the report if
+  a case changed, has no result or has no evidence.
+- **It only reports.** It fixes nothing, publishes nothing and does not block a merge.
+
+The project needs its own skill to drive the app on throwaway data, `.claude/skills/verify/SKILL.md`.
+Without it, this one stops.
 
 ## Install
 
