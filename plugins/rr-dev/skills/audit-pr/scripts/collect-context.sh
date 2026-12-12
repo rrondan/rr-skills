@@ -70,9 +70,9 @@ snapshot "$head" head
 # write one that looks like an answer.
 history=none
 gh api --paginate "repos/$repo/issues/$pr/comments?per_page=100" -q '.[]
-  | select(.user.login == "'"$me"'") | .created_at as $date | .body | gsub("\r"; "")
-  | select(test("^(\\*\\*)?Audited [^\n]*\n\n## audit-pr: |^## Answer to the audit of "))
-  | "<!-- \($date) -->\n\(.)\n"' > "$out-history.md" || die "cannot read the comments of #$pr"
+  | select(.user.login == "'"$me"'") | .body |= gsub("\r"; "")
+  | select(.body | test("^(\\*\\*)?Audited [^\n]*\n\n## audit-pr: |^## Answer to the audit of "))
+  | "<!-- \(.created_at) -->\n\(.body)\n"' > "$out-history.md" || die "cannot read the comments of #$pr"
 if [[ -s "$out-history.md" ]]; then history="$(native "$out")-history.md"; else rm "$out-history.md"; fi
 
 # Rules: always from the base branch.
