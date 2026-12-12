@@ -113,7 +113,7 @@ finish() {
       done < <(tr ',' '\n' <<<"$evidence" | sed 's/^ *//; s/ *$//')
     fi
     title="$(tr -d '\r' < "$dir/cases.md" | sed -n "s/^### $id: *//p")"
-    rows+="| $id | ${title//|/\\|} | $outcome | ${saw//|/\\|}${note:+ ${note//|/\\|}} | ${evidence//|/\\|} |"$'\n'
+    rows+="| $id | ${title//|/\\|} | $outcome | ${saw//|/\\|}${note:+ **Review:** ${note//|/\\|}} | ${evidence//|/\\|} |"$'\n'
   done <<<"$ids"
 
   {
