@@ -35,7 +35,8 @@ Skip formatting, import order and whatever `rules.md` says not to report.
 
 ## Report
 
-For each finding: `path:line` in `head/`, **blocking** or **suggestion**, the concrete scenario (who
+For each finding: `path:line`, where the line is the one in the file under `head/` (open it to get the
+number; a line number of `pr.diff` is wrong), **blocking** or **suggestion**, the concrete scenario (who
 does what, and what they get), the rule it breaks if there is one, and the code that proves it.
 
 End with the changed files you did not read, or say that you read them all. No praise and no summary

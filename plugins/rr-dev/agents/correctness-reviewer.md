@@ -37,7 +37,8 @@ Skip formatting, import order and whatever `rules.md` says not to report.
 
 ## Report
 
-For each finding: `path:line` in `head/`, **blocking** or **suggestion**, the concrete scenario
+For each finding: `path:line`, where the line is the one in the file under `head/` (open it to get the
+number; a line number of `pr.diff` is wrong), **blocking** or **suggestion**, the concrete scenario
 (inputs, what happens, what should happen), and the code that proves it. Blocking needs a failure
 you traced step by step. If you could not trace it to the end, say where you stopped.
 

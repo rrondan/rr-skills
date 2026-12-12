@@ -86,6 +86,9 @@ Limits. Never drop it in silence.
   that `rules.md` calls blocking.
 - **Suggestion**: anything else worth doing. Merge duplicates, skip trivial formatting, and respect
   what `rules.md` says not to report.
+- **Check every `path:line` you are going to publish**, suggestions included: open the file in
+  `<dir>/head` and confirm that the line says what the finding claims. Reviewers sometimes give the
+  line of `pr.diff` instead.
 - A claim you could neither confirm nor rule out goes under Limits.
 - A failing CI or a failing local run is always blocking.
 
