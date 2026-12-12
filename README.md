@@ -1,7 +1,7 @@
 # rr-skills
 
 A personal marketplace of [Claude Code](https://code.claude.com/docs) skills. It has one plugin,
-`rr-dev`, with one skill.
+`rr-dev`, with two skills.
 
 ## `/rr-dev:audit-pr <PR number>`
 
@@ -22,6 +22,18 @@ last commit, even by its own author.
 
 The status is self-declared. It keeps you from forgetting the audit; it does not stop someone with
 write access from setting it by hand.
+
+## `/rr-dev:fix-pr <PR number>`
+
+Reads the verdict of the last commit of your own pull request and works through it: checks that each
+finding is real, shows you a plan, fixes what you choose with a test first and one commit per finding,
+runs the verification commands, and answers in the pull request.
+
+- **It asks twice:** before changing files and before publishing anything.
+- **It never approves itself.** The push leaves the pull request without an audit until you run
+  `audit-pr` again.
+- `--new-branch` puts the fixes on a new branch from the default branch, for a pull request that is
+  closed or will not be merged.
 
 ## Install
 

@@ -16,6 +16,8 @@
 set -euo pipefail
 
 die() { echo "audit-pr: $*" >&2; exit 1; }
+# By content: a file whose only change is its line endings does not count.
+clean() { git diff --quiet HEAD 2>/dev/null && [[ -z "$(git ls-files --others --exclude-standard)" ]]; }
 
 pr="${1:-}"; parent="${2:-}"
 [[ "$pr" =~ ^[0-9]+$ ]] || die "the first argument must be a pull request number"
@@ -80,9 +82,7 @@ if git cat-file -e "$base:REVIEW.md" 2>/dev/null; then
       printf '%s\n' "$line"
     fi
   done < "$out/review.tmp" > "$out/rules.md"
-  # First code block under "## Verification".
-  awk '/^## /{on=($0 ~ /^## Verification[ \t]*$/)} on&&/^```/{if(code)exit; code=1; next} on&&code&&NF' \
-    "$out/review.tmp" > "$out/commands.txt"
+  awk -f "$skill_dir/scripts/commands.awk" "$out/review.tmp" > "$out/commands.txt"
   rm "$out/review.tmp"
   [[ -s "$out/commands.txt" ]] || rm "$out/commands.txt"
 fi
@@ -122,7 +122,7 @@ rm -f "$out/checks.err"
 # Local checkout.
 checkout=match
 if [[ "$(git rev-parse HEAD)" != "$head" ]]; then checkout=different-commit
-elif [[ -n "$(git status --porcelain)" ]]; then checkout=uncommitted-changes
+elif ! clean; then checkout=uncommitted-changes
 fi
 
 # Who may run what. This is the only place where it is decided.

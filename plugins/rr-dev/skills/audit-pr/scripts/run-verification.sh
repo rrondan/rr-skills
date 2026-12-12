@@ -11,6 +11,8 @@
 set -uo pipefail
 
 die() { echo "audit-pr: $*" >&2; exit 1; }
+# By content: a file whose only change is its line endings does not count.
+clean() { git diff --quiet HEAD 2>/dev/null && [[ -z "$(git ls-files --others --exclude-standard)" ]]; }
 
 approved=no
 if [[ "${1:-}" == --author-approved ]]; then approved=yes; shift; fi
@@ -26,8 +28,10 @@ case "$(fact tests)" in
 esac
 [[ -s "$dir/commands.txt" ]] || die "no commands.txt in '$dir'"
 cd "$(git rev-parse --show-toplevel)" || exit 1
-[[ "$(git rev-parse HEAD)" == "$(fact head)" ]] || die "the local checkout is no longer the audited commit"
-[[ -z "$(git status --porcelain)" ]] || die "the local checkout has uncommitted changes"
+# fix-pr checks its own commits, so it declares "head=current".
+[[ "$(fact head)" == current || "$(git rev-parse HEAD)" == "$(fact head)" ]] ||
+  die "the local checkout is no longer the audited commit"
+clean || die "the local checkout has uncommitted changes"
 
 result=passed
 : > "$dir/local-run.log"
@@ -50,4 +54,5 @@ done < "$dir/commands.txt"
 
 sed -i.bak '/^local_run=/d' "$dir/facts" && rm -f "$dir/facts.bak"
 echo "local_run=$result" | tee -a "$dir/facts"
+echo "ran on $(git rev-parse HEAD)"
 [[ "$result" == passed ]] || exit 2
