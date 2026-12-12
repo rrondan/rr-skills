@@ -31,8 +31,8 @@ bash "${CLAUDE_SKILL_DIR}/scripts/collect-context.sh" <PR number> "<scratchpad d
 
 If it fails, stop and show the error. Do not replace it with commands of your own.
 
-It prints the facts of the audit and `dir=`, the directory every later step uses. What each fact
-means, and what happens when the repository declares nothing, is in
+It prints `history=`, for step 4, the facts of the audit and `dir=`, the directory every later step uses.
+What each fact means, and what happens when the repository declares nothing, is in
 [config-contract.md](config-contract.md). Read it when a fact is not `project`, `ci` or `match`.
 
 ## 2. Settle the tests
@@ -91,6 +91,21 @@ Limits. Never drop it in silence.
   line of `pr.diff` instead.
 - A claim you could neither confirm nor rule out goes under Limits.
 - A failing CI or a failing local run is always blocking.
+
+### What was already answered
+
+`history=` names a file with your earlier verdicts on this pull request and the answers to them, or
+says `none`. Read it only now, with your own decision made, and never pass it to the reviewers: they
+are worth more when they do not know what was said before.
+
+- **A suggestion that was answered is left out**, whether it was not taken, does not hold or waits for
+  another pull request. Bring it back only if the code it talks about changed since that audit
+  (`git diff <its commit> <head> -- <file>`), or if the reason of the answer is false. Say which of the
+  two.
+- **An answer never closes a blocking finding.** If you confirmed it, it blocks, whatever was said.
+- **"Fixed" is a claim.** Check it in `<dir>/head`.
+
+Say under Limits which suggestions you left out for this reason, in one line.
 
 ## 5. Write the verdict
 

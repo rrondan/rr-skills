@@ -13,6 +13,10 @@
 #   rules.md      REVIEW.md of the base branch with its includes (if it exists)
 #   commands.txt  commands of its "## Verification" section (if it exists)
 #   base/ head/   full snapshots of both commits
+#
+# Next to it, and not inside because the reviewers must not read it:
+#
+#   audit-<pr>-<sha>-history.md   your earlier verdicts and answers on the pull request
 set -euo pipefail
 
 die() { echo "audit-pr: $*" >&2; exit 1; }
@@ -61,6 +65,15 @@ snapshot() {
 }
 snapshot "$base" base
 snapshot "$head" head
+
+# What was already said. Only comments of the authenticated account: anybody can
+# write one that looks like an answer.
+history=none
+gh api --paginate "repos/$repo/issues/$pr/comments?per_page=100" -q '.[]
+  | select(.user.login == "'"$me"'") | .created_at as $date | .body | gsub("\r"; "")
+  | select(test("^(\\*\\*)?Audited [^\n]*\n\n## audit-pr: |^## Answer to the audit of "))
+  | "<!-- \($date) -->\n\(.)\n"' > "$out-history.md" || die "cannot read the comments of #$pr"
+if [[ -s "$out-history.md" ]]; then history="$(native "$out")-history.md"; else rm "$out-history.md"; fi
 
 # Rules: always from the base branch.
 rules=none
@@ -162,4 +175,5 @@ changed_files=$(wc -l < "$out/files.txt" | tr -d ' ')
 diff_lines=$(wc -l < "$out/pr.diff" | tr -d ' ')
 EOF
 echo "dir=$(native "$out")"
+echo "history=$history"
 cat "$out/facts"

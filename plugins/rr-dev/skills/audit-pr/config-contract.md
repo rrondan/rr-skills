@@ -54,6 +54,10 @@ the user said yes. If one command fails, the result is `failed` and the
 verdict must block. With the stack's defaults this can happen because the project needs a flag the
 defaults do not have: declare the right commands under `## Verification`.
 
+Next to `dir=`, `collect-context.sh` prints `history=`: the earlier verdicts and answers on the pull
+request, or `none`. It only holds comments of the account authenticated in `gh`, and it is not inside
+`dir`, so that the reviewers do not read it.
+
 ## What gets published
 
 A comment on the pull request, and the commit status `audit-pr` on the audited commit: `failure`

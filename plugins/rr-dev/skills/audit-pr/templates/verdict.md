@@ -25,4 +25,5 @@
 
 - Not read: <files, or "every changed file was read">
 - Not run: <commands and why, with the exact error if one failed to start>
+- Left out: <suggestions already answered in an earlier audit, if there are any>
 - Not verified: <claims a reviewer made that could not be confirmed or ruled out>
