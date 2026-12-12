@@ -1,0 +1,35 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate the marketplace
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Claude Code
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # The marketplace check reads each plugin.json; the plugin check also reads
+      # the skills and the agents.
+      - name: Validate the marketplace and the plugin
+        run: |
+          claude plugin validate --strict .
+          claude plugin validate --strict ./plugins/rr-dev
+
+      - name: Check the shell scripts
+        run: shellcheck plugins/rr-dev/skills/*/scripts/*.sh
+
+      # The plugin must not know about any machine.
+      - name: Check for machine paths
+        run: "! grep -rniE 'LOCALAPPDATA|fvm\\.bat' plugins/"

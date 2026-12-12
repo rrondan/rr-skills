@@ -1,0 +1,8 @@
+{
+  "name": "rr-dev",
+  "version": "0.1.0",
+  "description": "Audit a pull request and publish the verdict as a merge gate",
+  "author": {
+    "name": "rrondan"
+  }
+}

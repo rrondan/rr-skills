@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Collects everything an audit reads, pinned to exact commits.
+#
+#   collect-context.sh <pr-number> <output-parent-dir>
+#
+# Run it inside the repository. It never changes the working tree and never runs
+# code from the pull request. It creates <output-parent-dir>/audit-<pr>-<sha>/ with:
+#
+#   facts         key=value lines; the only input of the audit's decisions
+#   pr.md         title and body of the pull request (untrusted text)
+#   pr.diff       merge-base..head
+#   files.txt     added, deleted and path of each changed file ("-" means binary)
+#   rules.md      REVIEW.md of the base branch with its includes (if it exists)
+#   commands.txt  commands of its "## Verification" section (if it exists)
+#   base/ head/   full snapshots of both commits
+set -euo pipefail
+
+die() { echo "audit-pr: $*" >&2; exit 1; }
+
+pr="${1:-}"; parent="${2:-}"
+[[ "$pr" =~ ^[0-9]+$ ]] || die "the first argument must be a pull request number"
+[[ -n "$parent" ]] || die "the second argument must be an output directory"
+
+if command -v cygpath >/dev/null; then native() { cygpath -m "$1"; }; else native() { echo "$1"; }; fi
+
+skill_dir="$(cd "$(dirname "$(native "${BASH_SOURCE[0]}")")/.." && pwd)"
+cd "$(git rev-parse --show-toplevel)"
+
+repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+IFS=$'\t' read -r head base_ref author < <(gh pr view "$pr" --json headRefOid,baseRefName,author \
+  -q '[.headRefOid, .baseRefName, .author.login] | @tsv') || die "cannot read pull request #$pr"
+me="$(gh api user -q .login)"
+[[ -n "$repo" && -n "$head" && -n "$base_ref" && -n "$author" && -n "$me" ]] || die "gh returned incomplete data for #$pr"
+
+git fetch -q origin "+refs/heads/$base_ref:refs/remotes/origin/$base_ref" || die "cannot fetch the base branch $base_ref"
+git fetch -q origin "refs/pull/$pr/head" || die "cannot fetch the head of #$pr"
+git cat-file -e "$head^{commit}" 2>/dev/null || die "the pull request changed while it was being read; run the audit again"
+base="$(git rev-parse "refs/remotes/origin/$base_ref")"
+merge_base="$(git merge-base "$base" "$head")" || die "the base and the head share no history"
+
+mkdir -p "$parent"
+out="$(cd "$parent" && pwd)/audit-$pr-${head:0:9}"
+rm -rf "$out"
+mkdir "$out"
+
+g() { git -c core.quotePath=false "$@"; }
+g diff --no-ext-diff --no-textconv --no-color "$merge_base" "$head" > "$out/pr.diff"
+g diff --numstat --no-renames "$merge_base" "$head" > "$out/files.txt"
+[[ -s "$out/files.txt" ]] || die "#$pr has no changes against $base_ref"
+gh pr view "$pr" --json title,body -q '"# " + .title + "\n\n" + .body' > "$out/pr.md"
+
+# A private index instead of "git archive": the pull request cannot hide a file
+# from the snapshot with an export-ignore attribute. Links become plain files.
+snapshot() {
+  GIT_INDEX_FILE="$out/index" git read-tree "$1"
+  GIT_INDEX_FILE="$out/index" git -c core.longPaths=true -c core.symlinks=false \
+    checkout-index -a -q --prefix="$(native "$out")/$2/"
+  rm -f "$out/index"
+}
+snapshot "$base" base
+snapshot "$head" head
+
+# Rules: always from the base branch.
+rules=none
+missing_includes=""
+if git cat-file -e "$base:REVIEW.md" 2>/dev/null; then
+  rules=project
+  git show "$base:REVIEW.md" | tr -d '\r' > "$out/review.tmp"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" =~ ^@([^[:space:]]+)[[:space:]]*$ ]]; then
+      path="${BASH_REMATCH[1]}"
+      if [[ "$(git cat-file -t "$base:$path" 2>/dev/null)" == blob ]]; then
+        printf '\n<!-- begin %s -->\n' "$path"
+        git show "$base:$path" | tr -d '\r'
+        printf '\n<!-- end %s -->\n\n' "$path"
+      else
+        missing_includes+="${missing_includes:+ }$path"
+      fi
+    else
+      printf '%s\n' "$line"
+    fi
+  done < "$out/review.tmp" > "$out/rules.md"
+  # First code block under "## Verification".
+  awk '/^## /{on=($0 ~ /^## Verification[ \t]*$/)} on&&/^```/{if(code)exit; code=1; next} on&&code&&NF' \
+    "$out/review.tmp" > "$out/commands.txt"
+  rm "$out/review.tmp"
+  [[ -s "$out/commands.txt" ]] || rm "$out/commands.txt"
+fi
+rules_changed=no
+if cut -f3 "$out/files.txt" | grep -qxiE '(.*/)?(REVIEW|CLAUDE)\.md'; then rules_changed=yes; fi
+
+# Stack: the first stacks/*.md whose "detect" file is in the root of the head.
+stack=none
+stack_file=none
+for f in "$skill_dir"/stacks/*.md; do
+  detect="$(sed -n 's/^detect: *//p' "$f" | tr -d '\r' | head -n 1)"
+  if [[ -n "$detect" && -e "$out/head/$detect" ]]; then
+    stack="$(sed -n 's/^name: *//p' "$f" | tr -d '\r' | head -n 1)"
+    stack_file="$(native "$f")"
+    break
+  fi
+done
+if [[ "$rules" == none && "$stack" != none ]]; then rules=defaults; fi
+
+# CI. Our own status is listed next to the real checks, so it is left out.
+ci=none
+ci_summary=""
+if checks="$(gh pr checks "$pr" --json name,bucket \
+    -q '.[] | select(.name != "audit-pr") | .bucket + "\t" + .name' 2>"$out/checks.err")" || [[ -n "$checks" ]]; then
+  if [[ -n "$checks" ]]; then
+    ci_summary="$(printf '%s\n' "$checks" | sort | uniq -c | awk -F'\t' '{split($1,a," "); printf "%s%s: %s (x%s)", (NR>1?"; ":""), $2, a[2], a[1]}')"
+    if grep -q '^fail' <<<"$checks"; then ci=fail
+    elif grep -qE '^(pending|cancel)' <<<"$checks"; then ci=pending
+    elif grep -q '^pass' <<<"$checks"; then ci=pass
+    fi
+  fi
+elif ! grep -q 'no checks reported' "$out/checks.err"; then
+  die "cannot read the checks: $(cat "$out/checks.err")"
+fi
+rm -f "$out/checks.err"
+
+# Local checkout.
+checkout=match
+if [[ "$(git rev-parse HEAD)" != "$head" ]]; then checkout=different-commit
+elif [[ -n "$(git status --porcelain)" ]]; then checkout=uncommitted-changes
+fi
+
+# Who may run what. This is the only place where it is decided.
+commands=none
+if [[ -f "$out/commands.txt" ]]; then commands=project; elif [[ "$stack" != none ]]; then commands=defaults; fi
+case "$ci" in
+  pass|fail) tests=ci ;;
+  pending) tests=wait ;;
+  *)
+    if [[ "$commands" == none ]]; then tests=none:no-commands
+    elif [[ "$checkout" != match ]]; then tests="none:$checkout"
+    elif [[ "$author" != "$me" ]]; then tests=ask
+    else tests=local
+    fi ;;
+esac
+
+cat > "$out/facts" <<EOF
+pr=$pr
+repo=$repo
+head=$head
+base_ref=$base_ref
+base=$base
+merge_base=$merge_base
+author=$author
+me=$me
+rules=$rules
+rules_changed_by_pr=$rules_changed
+missing_includes=$missing_includes
+stack=$stack
+stack_file=$stack_file
+commands=$commands
+ci=$ci
+ci_summary=$ci_summary
+checkout=$checkout
+tests=$tests
+changed_files=$(wc -l < "$out/files.txt" | tr -d ' ')
+diff_lines=$(wc -l < "$out/pr.diff" | tr -d ' ')
+EOF
+echo "dir=$(native "$out")"
+cat "$out/facts"

@@ -1,0 +1,14 @@
+{
+  "name": "rr-skills",
+  "description": "Personal Claude Code skills for pull request work",
+  "owner": {
+    "name": "rrondan"
+  },
+  "plugins": [
+    {
+      "name": "rr-dev",
+      "source": "./plugins/rr-dev",
+      "description": "Audit a pull request and publish the verdict as a merge gate"
+    }
+  ]
+}
