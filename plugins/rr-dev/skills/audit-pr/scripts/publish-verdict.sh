@@ -2,11 +2,10 @@
 # Publishes the verdict as a comment, then as the commit status "audit-pr" on the
 # audited commit.
 #
-#   publish-verdict.sh [--dry-run] <audit-dir> <blocking-count> [passed|failed|not-run]
+#   publish-verdict.sh [--dry-run] <audit-dir> <blocking-count>
 #
 # <audit-dir> is the directory collect-context.sh printed, with the body of the
-# verdict in verdict.md. The last argument is the result of the local run; it is
-# required when the facts say tests=local or tests=ask.
+# verdict in verdict.md.
 #
 # The header and the state come from the facts, not from the caller. The comment
 # goes first: if anything fails, there is no status and the merge stays blocked.
@@ -16,7 +15,7 @@ die() { echo "audit-pr: $*" >&2; exit 1; }
 
 dry_run=no
 if [[ "${1:-}" == --dry-run ]]; then dry_run=yes; shift; fi
-dir="${1:-}"; blocking="${2:-}"; local_run="${3:-}"
+dir="${1:-}"; blocking="${2:-}"
 [[ -f "$dir/facts" ]] || die "no facts file in '$dir'"
 [[ -s "$dir/verdict.md" ]] || die "no verdict.md in '$dir'"
 [[ "$blocking" =~ ^[0-9]+$ ]] || die "the second argument must be the number of blocking findings"
@@ -24,11 +23,7 @@ grep -q '^## Limits' "$dir/verdict.md" || die "verdict.md has no '## Limits' sec
 
 fact() { sed -n "s/^$1=//p" "$dir/facts" | head -n 1; }
 pr="$(fact pr)"; repo="$(fact repo)"; head="$(fact head)"; rules="$(fact rules)"
-stack="$(fact stack)"; ci="$(fact ci)"; tests="$(fact tests)"; base_ref="$(fact base_ref)"
-
-if [[ -n "$local_run" && "$local_run" != not-run && "$tests" != local && "$tests" != ask ]]; then
-  die "nothing could be run locally (tests=$tests), so '$local_run' is not a valid result"
-fi
+stack="$(fact stack)"; ci="$(fact ci)"; tests="$(fact tests)"; local_run="$(fact local_run)"; base_ref="$(fact base_ref)"
 
 reduced=no
 [[ "$rules" == project && -z "$(fact missing_includes)" ]] || reduced=yes
@@ -44,8 +39,7 @@ case "$tests" in
       failed)
         checks="No CI result. Local run on this commit: **failed**."
         [[ "$blocking" -gt 0 ]] || die "the local run failed, so the verdict needs at least one blocking finding" ;;
-      not-run) checks="No CI result, and nothing was run locally."; reduced=yes ;;
-      *) die "tests=$tests needs a third argument: passed, failed or not-run" ;;
+      *) checks="No CI result, and nothing was run locally."; reduced=yes ;;
     esac ;;
   *)
     checks="No CI result, and nothing was run locally (${tests#none:})."
@@ -80,6 +74,7 @@ esac
   echo "- $checks"
   echo "- $checkout_line"
   echo
+  if [[ -n "$local_run" ]]; then tr -d '\r' < "$dir/local-run.md"; echo; fi
   tr -d '\r' < "$dir/verdict.md"
 } > "$dir/comment.md"
 

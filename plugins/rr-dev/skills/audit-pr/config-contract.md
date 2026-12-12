@@ -46,10 +46,13 @@ is never "approved".
 | `ci` | `pass`, `fail`, `pending` (also when a check was cancelled) or `none`. The status `audit-pr` itself is not counted |
 | `checkout` | `match`, `different-commit` or `uncommitted-changes`: the local checkout against the audited commit |
 | `tests` | `ci`, `wait`, `local`, `ask` or `none:<reason>`: the decision that follows from the others |
+| `local_run` | `passed` or `failed`, written by `run-verification.sh` from the exit codes |
 
 Local commands run only when all of these hold: CI has no result, the checkout is exactly the
 audited commit with no uncommitted changes, and the author is the account authenticated in `gh` or
-the user said yes.
+the user said yes. If one command fails, the result is `failed` and the
+verdict must block. With the stack's defaults this can happen because the project needs a flag the
+defaults do not have: declare the right commands under `## Verification`.
 
 ## What gets published
 

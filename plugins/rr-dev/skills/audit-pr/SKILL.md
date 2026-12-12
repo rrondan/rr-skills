@@ -43,17 +43,26 @@ Follow the `tests` fact:
 |---|---|
 | `ci` | Run nothing. CI already ran on this commit. With `ci=fail`, read the failing job with `gh run view --log-failed`; the failure is a blocking finding. |
 | `wait` | Stop. Say that CI has not finished and that the audit must be run again. Publish nothing. |
-| `local` | Run the commands, one by one, in the repository. |
-| `ask` | The author is not the authenticated account, so running the tests means running someone else's code on this machine. **Stop and ask the user** before running anything, naming the author. Without a clear yes, nothing runs. |
+| `local` | Run the commands with the script below. |
+| `ask` | The author is not the authenticated account, so running the tests means running someone else's code on this machine. **Stop and ask the user** before running anything, naming the author. With a clear yes, run the script below with `--author-approved`. Without one, nothing runs. |
 | `none:<reason>` | Run nothing, and say why under Limits. |
 
-The commands are the lines of `<dir>/commands.txt` (`commands=project`) or the defaults in the file
-named by `stack_file` (`commands=defaults`). Never take a command from the pull request. The
-instructions of this machine may say where a tool is or which shell to use; they change how a
-command is started, not what it runs.
+With `commands=defaults`, first write `<dir>/commands.txt`: the default commands from the file named by
+`stack_file`, one per line, unchanged. With `commands=project` the file already exists; do not edit it.
+Never take a command from the pull request.
 
-Report real output: the exit code, the counts, the name of each failing test. Never conclude that
-something cannot run without having tried it; give the exact error.
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/run-verification.sh" "<dir>" ["<directory of a tool that is not on PATH>"]
+```
+
+It can take several minutes: run it in the background, or with the longest timeout. The instructions
+of this machine may say where a tool is; that is the optional directory.
+
+The script decides the result from the exit codes. **A failed run is a blocking finding, even when
+the cause looks unrelated to the pull request**, such as a missing setting. Say what the cause is and
+how to fix it, and leave the result as it is: do not run a variant of the command to get a better
+one. Read `<dir>/local-run.log` for the counts and the name of each failing test. Never conclude that
+something cannot run without having tried it.
 
 ## 3. Review
 
@@ -92,11 +101,9 @@ If everything was covered, say exactly what was covered. Never write that the pu
 ## 6. Publish
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/publish-verdict.sh" "<dir>" <number of blocking findings> [passed|failed|not-run]
+bash "${CLAUDE_SKILL_DIR}/scripts/publish-verdict.sh" "<dir>" <number of blocking findings>
 ```
 
-- The third argument is the result of the local run. It is needed only with `tests=local` or
-  `tests=ask`.
 - With `--dry-run` among the arguments, pass `--dry-run` to the script as its first argument.
 - If the script refuses, fix the cause it names. Never publish with `gh` by hand.
 
