@@ -50,7 +50,15 @@ Show one table: finding, whether it holds, the fix in one line, the test that wi
 by default only the blocking findings that hold. List the suggestions that hold apart, with your
 recommendation, so the user can add them. Ask the open questions here.
 
+**With no blocking finding, and without `--new-branch`, recommend changing nothing.** Say first that the
+audit does not stop the merge, and that any new commit needs another audit and can bring a new problem.
+The suggestions that hold can be fixed after the merge, with `--new-branch`. If one should not wait, say
+why. The user decides.
+
 **Stop and wait for the answer.** Change no file before it.
+
+If the user chooses to change nothing, go to step 6 and publish only the answer, after a yes. A comment
+does not move the pull request, so its audit still counts.
 
 ## 4. Fix
 
@@ -97,12 +105,13 @@ Answer in the audited pull request with `gh pr comment <PR number> --body-file <
 | B1 | Fixed: <what changed>. Test: <name>, fails without the fix | `<commit>` |
 | S2 | Does not hold: <evidence> | |
 | S3 | Not taken: <reason> | |
+| S4 | Holds. Left for after the merge | |
 
-Verification on `<last commit>`: <the commands and their exit codes>
+Verification on `<last commit>`: <the commands and their exit codes, or leave this line out if nothing changed>
 ```
 
 Every finding of the verdict gets one row, including the ones left out. Number the suggestions in
 the order of the verdict.
 
-End by telling the user to run `/rr-dev:audit-pr` on the pull request that has the fixes, once its CI
-finishes.
+If there were fixes, end by telling the user to run `/rr-dev:audit-pr` on the pull request that has them,
+once its CI finishes. If there were none, say that the audit still counts.

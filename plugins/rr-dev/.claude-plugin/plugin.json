@@ -1,6 +1,6 @@
 {
   "name": "rr-dev",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Audit a pull request, publish the verdict as a merge gate, fix what it found, and test a feature in the real app",
   "author": {
     "name": "rrondan"

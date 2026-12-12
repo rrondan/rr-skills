@@ -16,6 +16,8 @@ last commit, even by its own author.
 - **CI first.** Tests run locally only when CI has no result, and only on your own pull requests
   unless you say yes.
 - **Two read-only reviewers and a tech lead** that verifies each blocking claim before it counts.
+- **It does not repeat itself.** A suggestion you already answered stays out unless its code changed. An
+  answer never closes a blocking finding.
 - **Honest limits.** The verdict says what was not read, not run and not verified.
 
 `--dry-run` prints the verdict instead of publishing it.
@@ -30,6 +32,8 @@ finding is real, shows you a plan, fixes what you choose with a test first and o
 runs the verification commands, and answers in the pull request.
 
 - **It asks twice:** before changing files and before publishing anything.
+- **It does not stretch a pull request that passed.** With nothing blocking, it recommends merging first
+  and fixing the suggestions later.
 - **It never approves itself.** The push leaves the pull request without an audit until you run
   `audit-pr` again.
 - `--new-branch` puts the fixes on a new branch from the default branch, for a pull request that is
