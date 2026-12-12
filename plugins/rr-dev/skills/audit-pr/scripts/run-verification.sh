@@ -43,6 +43,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   bash -c "$run" < /dev/null >> "$dir/local-run.log" 2>&1
   code=$?
   echo "exit $code" | tee -a "$dir/local-run.log"
+  # shellcheck disable=SC2016 # the backquotes are Markdown
   printf '| `%s` | %s |\n' "${line//|/\\|}" "$code" >> "$dir/local-run.md"
   [[ "$code" -eq 0 ]] || result=failed
 done < "$dir/commands.txt"

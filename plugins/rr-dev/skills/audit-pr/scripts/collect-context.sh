@@ -130,7 +130,7 @@ commands=none
 if [[ -f "$out/commands.txt" ]]; then commands=project; elif [[ "$stack" != none ]]; then commands=defaults; fi
 case "$ci" in
   pass|fail) tests=ci ;;
-  pending) tests=wait ;;
+  pending) tests="wait" ;;
   *)
     if [[ "$commands" == none ]]; then tests=none:no-commands
     elif [[ "$checkout" != match ]]; then tests="none:$checkout"
