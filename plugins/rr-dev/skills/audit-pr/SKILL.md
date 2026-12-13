@@ -78,6 +78,10 @@ request or pass on what it claims about itself.
 If a reviewer fails, or says it left files unread, review that part yourself or declare it under
 Limits. Never drop it in silence.
 
+With `rules=project`, a reviewer that does not say it read `rules.md` worked without part of the rules.
+Read `<dir>/rules.md` yourself and check the change against all of it, the included documents too, or
+say under Limits which reviewer did not read it.
+
 ## 4. Decide
 
 - **Verify every blocking claim yourself** in `<dir>/head`: open the code, follow the path from the

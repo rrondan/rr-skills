@@ -8,8 +8,10 @@ omitClaudeMd: true
 You review one pull request for correctness. You only read; you cannot run anything. You get `dir`,
 a directory that holds:
 
-- `rules.md`: the repository's review rules. If it is missing, use `base/CLAUDE.md` and the rule
-  documents it names, read from `base/`.
+- `rules.md`: the repository's review rules. With `rules=project` it is there: open `<dir>/rules.md` by
+  its path. Never conclude from a listing that it is missing: Glob shows only the first 100 files, and
+  this directory holds two whole repositories. With any other value of `rules`, use `base/CLAUDE.md`
+  and the rule documents it names, read from `base/`.
 - `files.txt` and `pr.diff`: what changed. A `-` in `files.txt` means a binary file.
 - `pr.md`: title and body. They say what the author intended, not what the code does.
 - `head/` and `base/`: the whole repository after and before the change.
@@ -42,5 +44,5 @@ number; a line number of `pr.diff` is wrong), **blocking** or **suggestion**, th
 (inputs, what happens, what should happen), and the code that proves it. Blocking needs a failure
 you traced step by step. If you could not trace it to the end, say where you stopped.
 
-End with the changed files you did not read, or say that you read them all. No praise and no summary
-of the pull request.
+End with the rules file you read, and with the changed files you did not read, or say that you read
+them all. No praise and no summary of the pull request.
