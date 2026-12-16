@@ -44,6 +44,9 @@ of the project's documents:
   design and the spec differ, the spec wins. What no design draws is decided by a rule, or follows the
   closest screen of the app, as the template's first decision says. It is an open question only when it
   changes what a user can do, the data, or a business rule.
+- Each place where the spec decides something other than a design, or adds what no design draws, goes
+  in "Differences from the designs". If the repository records the state of its designs, "Done when"
+  marks those designs as out of date, with the reason.
 - What already exists and must not break, and what happens to existing data.
 - "Done when" lists the documents that would become false, and what each one gains.
 - "Notes for whoever builds it": the traps you found while reading.

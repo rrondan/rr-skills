@@ -34,16 +34,18 @@ Read first, before anything else: ${A.readFirst.join(', ')}.`
 
 const QUESTIONS = `Stop with a question in "questions" only when the answer changes what a user can do, the data, or a
 business rule, and neither the spec nor the repository decides it, or when a rule says to stop and ask.
-When the repository already does the same thing one way, follow it and go on. A screen detail the spec does
-not decide (focus, a loading or error state, a heading, a label, a refresh, going back) follows the closest
-screen of the app that has it; with none, choose, and QA will check it. Write in "assumptions", one line each, every choice you made that the spec does not decide: with
-the file:line you followed, or "no precedent" when the repository has none.`
+When the repository already does the same thing one way, follow it and go on. A screen detail that neither
+the spec nor a design decides (focus, a loading or error state, a heading, a label, a refresh, going back)
+follows the closest screen of the app that has it; with none, choose. Write in "assumptions", one line each,
+every choice you made that the spec does not decide: with the file:line you followed, or "no precedent" when
+the repository has none. Begin the line of a screen detail with "Screen:": the owner checks those in the
+build report, and the designs are updated with them.`
 
 const SCREENS = `For each screen the spec touches, open every design of it that the spec or the repository has, and go
 through its states: loading, empty, an error, no connection, one item and many, a field half typed, focus and
 keyboard, tabs and filters, a search, a value missing, and coming back from another screen. A state that no
-design draws and the spec does not decide follows the closest screen of the app, as above. It is a question
-only when it changes what a user can do, the data, or a business rule.`
+design draws and the spec does not decide follows the rule on screen details. It is a question only when it
+changes what a user can do, the data, or a business rule.`
 
 const BUILD_RULES = `
 For each task: the test first, run it and see it fail for the reason the task gives, then the smallest code
@@ -129,8 +131,8 @@ The Plan step stopped with these questions for the owner:
 ${JSON.stringify(plan.questions, null, 2)}
 The owner will answer them before any code is written. Find every other question the build would stop at, so the
 owner answers all of them at once. Go through the spec requirement by requirement, and the code it concerns.
-${SCREENS}
 ${QUESTIONS}
+${SCREENS}
 Return only questions that are not in the list above. An empty list is right when there is none.`,
   { schema: obj({ questions: strArr, assumptions: strArr }), label: 'sweep', phase: 'Plan' })
   const questions = [...plan.questions, ...(sweep ? sweep.questions : [])]

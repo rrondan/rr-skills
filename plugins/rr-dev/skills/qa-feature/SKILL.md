@@ -113,8 +113,14 @@ After a fix, the cases are run again.
 
 If the cases are new, offer to commit `docs/qa/<feature>.md`.
 
-**Publishing.** When the branch has a spec in `docs/specs/`, nothing confirmed is left to fix, and the
-user has decided what to do with the rest, offer to push the branch and open the pull request. **Ask,
+**Designs.** When the spec has "Differences from the designs", list the designs to update and what
+each one gains. Ask the user for the path of the last build report, and add its assumptions that begin
+with "Screen:". This skill
+does not change them: whoever keeps the designs updates them, and the owner approves them. Ask the user
+whether that is done, or left for later with a reason recorded where the project tracks its designs.
+
+**Publishing.** When the branch has a spec in `docs/specs/`, nothing confirmed is left to fix, the
+designs are settled, and the user has decided what to do with the rest, offer to push the branch and open the pull request. **Ask,
 and wait for a yes.** Follow the rules of the repository for both. The body says what the spec asks,
 with its path; the commits; the checks; the QA result and what it did not test; and what was left out.
 Then tell the user to run `/rr-dev:audit-pr` on it once its CI finishes.

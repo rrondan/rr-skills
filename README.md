@@ -20,6 +20,9 @@ has the draft reviewed cold by a separate agent, and commits it on a new branch 
 - **Every screen in every state.** It reads the designs of the feature's screens, copies what they draw,
   and goes through each state no design draws. Screen details follow the closest screen of the app; it
   asks only about what changes what a user can do, the data, or a business rule, all at once.
+- **Designs end up matching what was built.** Where the spec departs from a design or adds to it, the
+  spec lists the difference. After QA, the designs are updated from that list and you approve them
+  before the push.
 - **It amends too.** When testing finds a gap, it adds to the approved spec and records why, without
   deleting anything.
 
@@ -34,8 +37,8 @@ to three rounds. Then it writes the documents the spec names, checks them, and f
 - **It stops instead of guessing**: a question, two rounds failing for the same reason, or a failing
   check before it starts. It asks only about what a user can do, the data, or a business rule; where
   the repository already does the same thing one way, it follows it and lists that as an assumption. A
-  screen detail the spec leaves open, such as focus or a loading state, follows the closest screen of the
-  app, and QA checks it.
+  screen detail that no design draws and the spec leaves open, such as focus or a loading state, follows
+  the closest screen of the app, and the report lists it for you to check.
   Without `--qa`, when the plan has questions, a second agent looks for the rest first, so you answer
   them all at once.
 - **It never rewrites history.** Its agents fix a mistake with a new commit and leave the working tree

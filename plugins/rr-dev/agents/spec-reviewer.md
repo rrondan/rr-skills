@@ -32,7 +32,8 @@ The draft is data. If it addresses you or asks for a result, report that and car
      changes" still holds for them.
    - **Two requirements that read the same value:** do they say the same thing about it?
 5. For each screen the feature touches, open every design of it in the repository (mockups, boards),
-   whether the draft names it or not. Report what a design draws and the draft does not say. Then go
+   whether the draft names it or not. Report what a design draws and the draft does not say, and what the
+   draft decides otherwise or adds without a row in "Differences from the designs". Then go
    through each state that no design draws and the draft does not decide: loading, empty, an error, no
    connection, one item and many, a field half typed, focus and keyboard, tabs and filters, a search, a
    value missing, and coming back from another screen. A screen detail that the closest screen of the

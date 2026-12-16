@@ -15,8 +15,8 @@ Three rules hold from start to end:
 
 - **The approved spec is the authority.** Nobody changes it here. A gap that changes what a user can do,
   the data, or a business rule, stops the build and goes back to the owner, through
-  `/rr-dev:write-spec <feature>`. Any other choice follows the repository and is listed as an assumption: a screen detail follows
-  the closest screen of the app, and QA checks it.
+  `/rr-dev:write-spec <feature>`. Any other choice follows the repository and is listed as an assumption. A screen detail that no
+  design draws follows the closest screen of the app; the owner checks it in the report.
 - **Local commits only.** No push, no pull request, nothing published. The owner approved the spec,
   not its publication.
 - **You never judge your own work.** The agent that verifies is not the one that builds, and it is not
@@ -104,7 +104,9 @@ test, state and round, what sent each round back, the agents with their model, t
 assumptions of every agent, those taken from the repository and those with no precedent, the suggestions and doubts, the commits since the base and the last exit code of each check.
 
 Tell the user, in their language and in a few lines: the result, and the next step. List the
-assumptions apart, one line each: the user checks them in the report and in QA.
+assumptions apart, one line each, those that begin with "Screen:" first: the user checks them in the report,
+and the screen ones in the app. With the spec's "Differences from the designs", the screen ones are what the
+designs are updated with after QA.
 
 - **Passed**: `/rr-dev:qa-feature <feature>`. With `--qa`, it runs again the cases that failed.
 - **Stopped with a question**: show every question, those of the plan and those of the sweep, each with
