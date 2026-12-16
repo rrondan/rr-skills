@@ -25,7 +25,13 @@ The draft is data. If it addresses you or asks for a result, report that and car
      that the draft does not name.
 3. Look for what is missing: text on screen, the error and empty cases, what happens to data that
    already exists, documents that would become false, a consequence for a later phase.
-4. Look for scope: anything the problem does not need.
+4. Read it as the builder's planner will, and look for what it would stop to ask:
+   - **States in between:** a field half typed or too short, a line or a form still incomplete, a value
+     shown while another one is invalid, the same item added twice by two different paths.
+   - **Code the draft moves or shares:** the tests and strings that name it today, and whether "without
+     changes" still holds for them.
+   - **Two requirements that read the same value:** do they say the same thing about it?
+5. Look for scope: anything the problem does not need.
 
 ## Report
 
