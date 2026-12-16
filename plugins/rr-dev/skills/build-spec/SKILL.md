@@ -13,8 +13,9 @@ Arguments: `$ARGUMENTS`. The first one is the spec, such as `docs/specs/<feature
 
 Three rules hold from start to end:
 
-- **The approved spec is the authority.** Nobody changes it here. A gap in it stops the build and goes
-  back to the owner, through `/rr-dev:write-spec <feature>`.
+- **The approved spec is the authority.** Nobody changes it here. A gap that changes what a user sees or
+  does, or a business rule, stops the build and goes back to the owner, through
+  `/rr-dev:write-spec <feature>`. Any other choice follows the repository and is listed as an assumption.
 - **Local commits only.** No push, no pull request, nothing published. The owner approved the spec,
   not its publication.
 - **You never judge your own work.** The agent that verifies is not the one that builds, and it is not
@@ -58,7 +59,7 @@ If they fail, stop: a failure that comes before the build would send the builder
 
 ## 3. Run the workflow
 
-Read the spec's requirement numbers and its "Read first" list. Call the Workflow tool with
+Read the spec's requirement numbers and its "Read first" list. Note the commit at `HEAD`. Call the Workflow tool with
 `scriptPath` `${CLAUDE_SKILL_DIR}/workflows/build.js` and these `args`, as a JSON object:
 
 | Key | Value |
@@ -66,6 +67,7 @@ Read the spec's requirement numbers and its "Read first" list. Call the Workflow
 | `repo` | the absolute path of the repository |
 | `spec` | the absolute path of the spec |
 | `base`, `branch` | the base commit and the current branch |
+| `head` | the commit at `HEAD` before this call |
 | `today` | today's date |
 | `requirements` | the requirement numbers, such as `["R1", "R2"]` |
 | `readFirst` | the absolute paths of `REVIEW.md` if there is one, and of the spec's "Read first" |
@@ -83,9 +85,12 @@ question. Then it writes the documents of "Done when", checks them, and fixes on
 Whatever the workflow says:
 
 1. Run the checks again with the same script. The last run must be on the last commit.
-2. Read the diff since the base. Look for a test deleted or weakened (`git diff --diff-filter=D <base>`
+   `git status` must show nothing but files whose only change is their line endings.
+2. Check that no commit was rewritten: the commit that was `HEAD` before the workflow must still be an
+   ancestor of `HEAD` (`git merge-base --is-ancestor <it> HEAD`). If it is not, say so first.
+3. Read the diff since the base. Look for a test deleted or weakened (`git diff --diff-filter=D <base>`
    and the assertions that changed), work outside the spec, and the spec's numbers outside it.
-3. For a requirement marked `needs the app`, say which QA case will show it.
+4. For a requirement marked `needs the app`, say which QA case will show it.
 
 ## 5. Report
 
@@ -99,8 +104,10 @@ assumptions apart, one line each: the user checks them in the report and in QA.
 - **Passed**: `/rr-dev:qa-feature <feature>`. With `--qa`, it runs again the cases that failed.
 - **Stopped with a question**: show it with its options. If the spec does not decide it,
   `/rr-dev:write-spec <feature>` amends it, and then this skill runs again.
-- **Stopped after the rounds**: show what keeps failing. The user decides.
-- **Documents need a fix**: the code passed, and the documents still fail after their fix pass. Show what
-  is wrong. The fix needs no new build: after the user's yes, fix it in its own commit and run the checks again.
+- **Stopped after the rounds**, or **the checks fail after the documents pass**: show what keeps failing.
+  The user decides.
+- **Documents need a fix**: the code passed its checks, and the documents still fail after their fix
+  pass. Show what is wrong. The fix needs no new build: after the user's yes, fix it in its own commit,
+  run the checks again, and say in the report that no separate agent reviewed that fix.
 
 Do not push and do not open a pull request.

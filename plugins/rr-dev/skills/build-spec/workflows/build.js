@@ -11,7 +11,7 @@ export const meta = {
   ],
 }
 
-// args: { repo, spec, base, branch, today, requirements: ['R1', ...], readFirst: [paths],
+// args: { repo, spec, base, head, branch, today, requirements: ['R1', ...], readFirst: [paths],
 //         checkDir, verifyScript, toolsDir (or ''), maxRounds, qa: null | { dir, failures: [...] } }
 const A = args
 const qaMode = Boolean(A.qa && A.qa.failures && A.qa.failures.length)
@@ -24,12 +24,17 @@ Read first, before anything else: ${A.readFirst.join(', ')}.
 Commits on this local branch only. No push, no pull request, nothing published, no new dependency, no other
 folder or branch. Never use git stash: other folders of the repository share it. Do not start the app: its
 window would open on the owner's desktop.
+Never rewrite a commit that exists: no rebase, amend, reset, cherry-pick, filter-branch or other history
+rewrite. A mistake in a commit is fixed by a new commit.
+Before you return, leave the working tree clean: every change of yours committed, or undone with
+\`git checkout -- <file>\` or by deleting the file you created.
 A file whose only change is its line endings is not a change: never commit it.`
 
 const QUESTIONS = `Stop with a question in "questions" only when the answer changes what a user sees or does, or a business
 rule, and neither the spec nor the repository decides it, or when a rule says to stop and ask. Never guess
 what a user sees: that is a question. When the repository already does the same thing one way, follow it
-and go on: write it in "assumptions", one line each, with the file:line you followed.`
+and go on. Write in "assumptions", one line each, every choice you made that the spec does not decide: with
+the file:line you followed, or "no precedent" when the repository has none.`
 
 const BUILD_RULES = `
 For each task: the test first, run it and see it fail for the reason the task gives, then the smallest code
@@ -55,9 +60,10 @@ const VERIFY = obj({
   suggestions: strArr,
 })
 
-const NUMBERS = `Look for the spec's numbers outside the spec: read the lines added since ${A.base} with
-\`git diff -U0 ${A.base} -- . ":(exclude)docs/specs" | grep "^+"\`, and the messages of \`git log ${A.base}..\`. Report each R or P
-number that refers to the spec.`
+const NUMBERS = `Look for the spec's numbers outside the spec. In the lines added since ${A.base}, read with
+\`git diff -U0 ${A.base} -- . ":(exclude)docs/specs" | grep "^+"\`, each R or P number that refers to the spec is a
+violation. In the messages of \`git log ${A.base}.. -- . ":(exclude)docs/specs"\`, which leaves out the commits of the
+spec itself, it goes to "suggestions": a commit is never rewritten to remove it.`
 
 const qaList = qaMode ? JSON.stringify(A.qa.failures, null, 2) : ''
 const ids = qaMode ? A.qa.failures.map(f => f.case) : A.requirements
@@ -81,7 +87,9 @@ Also check that every requirement of the spec that was met before is still met; 
 and of the test. A test that would still pass with the feature removed proves nothing: that is "not met". "needs
 the app" only when the spec says the requirement is checked in the app, and everything else of it is met.`}
 In "violations": anything outside the scope of the spec, any test weakened or deleted, any broken rule of
-CLAUDE.md or of the files to read first, uncommitted work, and the spec's numbers written outside it. ${NUMBERS}
+CLAUDE.md or of the files to read first, uncommitted work (\`git status\`), and a rewritten history: the command
+\`git merge-base --is-ancestor ${A.head || A.base} HEAD\` must succeed. A test moved with the code it tests, with the same assertions, is neither
+deleted nor weakened. ${NUMBERS}
 The documents of "Done when" are written later: their absence is not a failure now.
 What does not block goes to "suggestions".`
 
@@ -105,14 +113,18 @@ let failures = null
 let passed = false
 let stopWhy = null
 let previous = []
+const assumptions = [...plan.assumptions]
 
 for (let round = 1; round <= A.maxRounds; round++) {
   const build = await agent(`You are the Build step, round ${round}.${COMMON}${BUILD_RULES}
 The documents of "Done when" are not written now: a later pass does it. In "redSeen" say, per task, the failure you saw before the code.
 ${failures
   ? `Fix only these failures of the previous round, and commit the fixes:\n${JSON.stringify(failures, null, 2)}\nThe plan, for context:\n${JSON.stringify(plan.tasks, null, 2)}`
-  : `The plan:\n${JSON.stringify(plan.tasks, null, 2)}\nIts assumptions, to follow:\n${JSON.stringify(plan.assumptions, null, 2)}`}`, { schema: BUILD, label: `build:${round}`, phase: 'Build' })
+  : `The plan:\n${JSON.stringify(plan.tasks, null, 2)}`}
+The assumptions taken so far, to follow unless a failure above is about one of them:
+${JSON.stringify(assumptions, null, 2)}`, { schema: BUILD, label: `build:${round}`, phase: 'Build' })
   if (!build) { stopWhy = 'the Build agent failed'; break }
+  assumptions.push(...build.assumptions)
   if (build.questions.length) { rounds.push({ round, build }); stopWhy = 'the builder has questions'; break }
 
   const checked = await agent(checkPrompt(), { schema: CHECK, label: `check:${round}`, phase: 'Check', model: 'sonnet' })
@@ -139,7 +151,7 @@ ${failures
   if (round === A.maxRounds) stopWhy = `${A.maxRounds} rounds ended without passing`
 }
 
-if (!passed) return { result: 'stopped', why: stopWhy, plan, rounds }
+if (!passed) return { result: 'stopped', why: stopWhy, plan, rounds, assumptions }
 
 phase('Documents')
 // Two passes at most: the documents, then one fix of what their check found.
@@ -155,7 +167,7 @@ ${docFindings
 Today is ${A.today}. Follow the repository's rules about closing records. The owner's decisions are written by their
 content, never by their numbers. Commit it.`, { schema: BUILD, label: `documents:${pass}`, phase: 'Documents' })
   if (!docs || docs.questions.length) {
-    return { result: 'stopped', why: docs ? 'the documents pass has questions' : 'the documents agent failed', plan, rounds, docPasses, docs }
+    return { result: 'stopped', why: docs ? 'the documents pass has questions' : 'the documents agent failed', plan, rounds, assumptions, docPasses, docs }
   }
 
   const docCheck = await agent(checkPrompt(), { schema: CHECK, label: `check:documents:${pass}`, phase: 'Documents', model: 'sonnet' })
@@ -164,16 +176,23 @@ Check the documents changed since ${A.base} against "Done when" of the spec: one
 file:line in "code" and "-" in "test". "not met" only when a document is missing or says something false.
 In "violations", only what would mislead a reader or break a rule: a record deleted that should have moved, a
 document that now contradicts another or the code, anything outside the scope. ${NUMBERS}
-Wording, style, or a name missing from a list that is otherwise right goes to "suggestions", never to "violations".`,
+Wording, style, or a name that "Done when" does not ask for and is missing from a list that is otherwise right,
+goes to "suggestions", never to "violations".`,
   { schema: VERIFY, label: `verify:documents:${pass}`, phase: 'Documents', model: 'sonnet' })
   docPasses.push({ pass, docs, docCheck, docVerify })
 
-  if (!docCheck || !docVerify) break
-  const notMet = docVerify.items.filter(r => r.state === 'not met')
-  if (docCheck.exitCode === 0 && !notMet.length && !docVerify.violations.length) {
-    return { result: 'passed', plan, rounds, docPasses }
+  if (!docCheck || !docVerify) {
+    return { result: 'stopped', why: 'the check or the verify agent of the documents failed', plan, rounds, assumptions, docPasses }
   }
-  docFindings = { check: docCheck.exitCode === 0 ? [] : docCheck.failures, notMet, violations: docVerify.violations }
-  log(`Documents pass ${pass}: check exit ${docCheck.exitCode}, ${notMet.length} not met, ${docVerify.violations.length} violations`)
+  // A failing check after a documents pass is not a documents finding: the code is not theirs to fix.
+  if (docCheck.exitCode !== 0) {
+    return { result: 'stopped', why: 'the checks fail after the documents pass', plan, rounds, assumptions, docPasses }
+  }
+  const notMet = docVerify.items.filter(r => r.state === 'not met')
+  if (!notMet.length && !docVerify.violations.length) {
+    return { result: 'passed', plan, rounds, assumptions, docPasses }
+  }
+  docFindings = { notMet, violations: docVerify.violations }
+  log(`Documents pass ${pass}: ${notMet.length} not met, ${docVerify.violations.length} violations`)
 }
-return { result: 'documents need a fix', plan, rounds, docPasses }
+return { result: 'documents need a fix', plan, rounds, assumptions, docPasses }
