@@ -34,7 +34,19 @@ never their numbers.
 
 | # | Question | Decided | Why |
 |---|---|---|---|
-| P1 | <question> | <the chosen option> | <one line> |
+| P1 | What about a screen detail this spec does not decide (focus, a loading or error state, a heading, a label, a refresh, going back)? | It follows what a design draws; with no design, the closest screen of the app that has it. With none, the builder chooses. Every screen choice this spec does not decide is listed as an assumption, which the owner checks in the build report. Unless it changes what a user can do, the data or a business rule: that is a question for the owner. | The owner answers what changes what a user can do, the data or a business rule, not every detail |
+| P2 | <question> | <the chosen option> | <one line> |
+
+## Differences from the designs
+
+<Only if the feature's screens have designs. Each place where this spec decides something other than a
+design, or adds what no design draws. After QA passes, the designs are updated from this table and from
+the builds' screen choices in `docs/specs/<feature>.screens.md`. The owner approves them before the push,
+or records why they wait.>
+
+| Design | What the spec decides | Decision or requirement |
+|---|---|---|
+| <design> | <what changes or is added> | <P2, R3> |
 
 ## Out of scope
 

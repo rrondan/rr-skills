@@ -40,8 +40,13 @@ of the project's documents:
 - Every text on screen, word for word.
 - Each screen in every state: loading, empty, an error, no connection, one item and many, a field half
   typed, focus and keyboard, tabs and filters, a search, a value missing, and coming back from another
-  screen. What a design draws is copied into the spec, and the design is named in "Read first". What no
-  design draws is decided by a rule, or it is an open question.
+  screen. What a design draws is copied into the spec, and the design is named in "Read first". Where a
+  design and the spec differ, the spec wins. What no design draws is decided by a rule, or follows the
+  closest screen of the app, as the template's first decision says. It is an open question only when it
+  changes what a user can do, the data, or a business rule.
+- Each place where the spec decides something other than a design, or adds what no design draws, goes
+  in "Differences from the designs". If the repository records the state of its designs, "Done when"
+  marks those designs as out of date, with the reason.
 - What already exists and must not break, and what happens to existing data.
 - "Done when" lists the documents that would become false, and what each one gains.
 - "Notes for whoever builds it": the traps you found while reading.
@@ -81,7 +86,9 @@ says is not a change: it goes to `/rr-dev:build-spec <spec> --qa <run>`.
 2. If the questions come from a stopped build, check them against the designs and go through the
    states of each screen the change touches, as in "2. Draft": bring the owner every open question at once, so
    the build does not stop again for the next one.
-3. Propose the change: the requirements it adds or rewrites, and the decision it records. Keep the
+3. Propose the change: the requirements it adds or rewrites, the decision it records, the rows it adds
+   to "Differences from the designs", and, as in "2. Draft", the line of "Done when" that marks those
+   designs as out of date. Keep the
    numbers: a new requirement takes the next one, a dropped one is struck through with the reason,
    never deleted.
 4. Add an entry to "Changes": the date, what changed and why.

@@ -13,9 +13,10 @@ Arguments: `$ARGUMENTS`. The first one is the spec, such as `docs/specs/<feature
 
 Three rules hold from start to end:
 
-- **The approved spec is the authority.** Nobody changes it here. A gap that changes what a user sees or
-  does, or a business rule, stops the build and goes back to the owner, through
-  `/rr-dev:write-spec <feature>`. Any other choice follows the repository and is listed as an assumption.
+- **The approved spec is the authority.** Nobody changes it here. A gap that changes what a user can do,
+  the data, or a business rule, stops the build and goes back to the owner, through
+  `/rr-dev:write-spec <feature>`. Any other choice follows the repository and is listed as an assumption. A screen detail that no
+  design draws follows the closest screen of the app; the owner checks it in the report.
 - **Local commits only.** No push, no pull request, nothing published. The owner approved the spec,
   not its publication.
 - **You never judge your own work.** The agent that verifies is not the one that builds, and it is not
@@ -31,9 +32,10 @@ Stop and say why at the first one that fails:
    default branch.
 3. `git diff --ignore-cr-at-eol HEAD` is empty: no uncommitted changes. Never stash or discard them.
 4. With `--qa`: read `<run directory>/review.tsv` and `report.md`. Take the cases that the runner
-   reported as `fail` and the review `confirmed`. With none, there is nothing to fix. If the spec has a
-   commit newer than that `report.md`, stop: `--qa` builds only the failures, so the new requirements
-   need a build without `--qa` first.
+   reported as `fail` and the review `confirmed`. With none, there is nothing to fix. If
+   `git log <commit>..HEAD -- <spec>` shows a commit, with `<commit>` from the `commit=` line of
+   `<run directory>/facts`, stop: `--qa` builds only the failures, so the new requirements need a build
+   without `--qa`, and then a new `qa-feature` run, which replaces this one.
 
 The base is `git merge-base HEAD origin/<default branch>`.
 
@@ -87,13 +89,17 @@ owner answers them all at once. Then it writes the documents of "Done when", che
 
 Whatever the workflow says:
 
-1. Run the checks again with the same script. The last run must be on the last commit.
+1. If code was committed and the assumptions have lines that begin with "Screen:", keep those that the
+   code at `HEAD` still does where `qa-feature` finds them, since `<dir>` may be cleared: append them to
+   `docs/specs/<feature>.screens.md`, under a heading with today's date and the commit at `HEAD`, and
+   commit only that file. Each run appends; nothing is deleted.
+2. Run the checks again with the same script. The last run must be on the last commit.
    `git status` must show nothing but files whose only change is their line endings.
-2. Check that no commit was rewritten: the commit that was `HEAD` before the workflow must still be an
+3. Check that no commit was rewritten: the commit that was `HEAD` before the workflow must still be an
    ancestor of `HEAD` (`git merge-base --is-ancestor <it> HEAD`). If it is not, say so first.
-3. Read the diff since the base. Look for a test deleted or weakened (`git diff --diff-filter=D <base>`
+4. Read the diff since the base. Look for a test deleted or weakened (`git diff --diff-filter=D <base>`
    and the assertions that changed), work outside the spec, and the spec's numbers outside it.
-4. For a requirement marked `needs the app`, say which QA case will show it.
+5. For a requirement marked `needs the app`, say which QA case will show it.
 
 ## 5. Report
 
@@ -101,8 +107,9 @@ Write `<dir>/report.md`, in English: the result, a table of requirements (or QA 
 test, state and round, what sent each round back, the agents with their model, the questions, the
 assumptions of every agent, those taken from the repository and those with no precedent, the suggestions and doubts, the commits since the base and the last exit code of each check.
 
-Tell the user, in their language and in a few lines: the result, and the next step. List the
-assumptions apart, one line each: the user checks them in the report and in QA.
+Tell the user, in their language and in a few lines: the result, the path of `report.md`, and the next
+step. List the assumptions apart, one line each, those that begin with "Screen:" first: the user checks
+them in the report, and the screen ones in the app. After QA passes, the designs are updated with them.
 
 - **Passed**: `/rr-dev:qa-feature <feature>`. With `--qa`, it runs again the cases that failed.
 - **Stopped with a question**: show every question, those of the plan and those of the sweep, each with
