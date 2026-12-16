@@ -26,6 +26,11 @@ folder or branch. Never use git stash: other folders of the repository share it.
 window would open on the owner's desktop.
 A file whose only change is its line endings is not a change: never commit it.`
 
+const QUESTIONS = `Stop with a question in "questions" only when the answer changes what a user sees or does, or a business
+rule, and neither the spec nor the repository decides it, or when a rule says to stop and ask. Never guess
+what a user sees: that is a question. When the repository already does the same thing one way, follow it
+and go on: write it in "assumptions", one line each, with the file:line you followed.`
+
 const BUILD_RULES = `
 For each task: the test first, run it and see it fail for the reason the task gives, then the smallest code
 that passes it. Never weaken or delete a test, a rule or a fixture to get a green result.
@@ -33,16 +38,16 @@ Commit with the commit style of the repository, one commit per task that stands 
 name, never all of them. Follow every rule of CLAUDE.md that applies before a commit.
 Tests, comments, documents and commit messages name the project's rules, never the spec's numbers
 (R1, P1): those exist only in the spec.
-If the spec does not decide something and the repository does not answer it, or a rule says to stop and
-ask, do not guess: return it in "questions" and stop.`
+${QUESTIONS}`
 
 const strArr = { type: 'array', items: { type: 'string' } }
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties) })
 const PLAN = obj({
   tasks: { type: 'array', items: obj({ title: { type: 'string' }, detail: { type: 'string' }, covers: strArr, tests: strArr }) },
   questions: strArr,
+  assumptions: strArr,
 })
-const BUILD = obj({ summary: { type: 'string' }, commits: strArr, redSeen: strArr, suggestions: strArr, questions: strArr })
+const BUILD = obj({ summary: { type: 'string' }, commits: strArr, redSeen: strArr, suggestions: strArr, questions: strArr, assumptions: strArr })
 const CHECK = obj({ exitCode: { type: 'integer' }, commands: { type: 'array', items: obj({ command: { type: 'string' }, exitCode: { type: 'integer' } }) }, failures: strArr })
 const VERIFY = obj({
   items: { type: 'array', items: obj({ id: { type: 'string' }, state: { type: 'string', enum: ['met', 'not met', 'needs the app'] }, code: { type: 'string' }, test: { type: 'string' }, reason: { type: 'string' } }) },
@@ -87,8 +92,9 @@ ${qaMode
 the fix, with the test that will fail without it.`
   : `Read the spec, the rules it names and the code it concerns. Compare it with what this branch already has since
 ${A.base}, and plan only what is not met yet. Each task names the requirements it covers and the tests that will prove them.`}
-Return the tasks in build order, and in "questions" only what the spec does not decide and the repository does
-not answer. An empty list is right when there is none.`, { schema: PLAN, label: 'plan', phase: 'Plan' })
+Return the tasks in build order. Look for every question before you return, not only the first one.
+${QUESTIONS}
+An empty list of questions is right when there is none.`, { schema: PLAN, label: 'plan', phase: 'Plan' })
 
 if (!plan) return { result: 'stopped', why: 'the Plan agent failed' }
 if (plan.questions.length) return { result: 'stopped', why: 'the plan has questions', plan }
@@ -105,7 +111,7 @@ for (let round = 1; round <= A.maxRounds; round++) {
 The documents of "Done when" are not written now: a later pass does it. In "redSeen" say, per task, the failure you saw before the code.
 ${failures
   ? `Fix only these failures of the previous round, and commit the fixes:\n${JSON.stringify(failures, null, 2)}\nThe plan, for context:\n${JSON.stringify(plan.tasks, null, 2)}`
-  : `The plan:\n${JSON.stringify(plan.tasks, null, 2)}`}`, { schema: BUILD, label: `build:${round}`, phase: 'Build' })
+  : `The plan:\n${JSON.stringify(plan.tasks, null, 2)}\nIts assumptions, to follow:\n${JSON.stringify(plan.assumptions, null, 2)}`}`, { schema: BUILD, label: `build:${round}`, phase: 'Build' })
   if (!build) { stopWhy = 'the Build agent failed'; break }
   if (build.questions.length) { rounds.push({ round, build }); stopWhy = 'the builder has questions'; break }
 

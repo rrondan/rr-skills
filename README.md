@@ -29,7 +29,8 @@ to three rounds. Then it writes the documents the spec names, checks them, and f
 - **Local commits only.** No push and no pull request.
 - **The verifier is not the builder**, and it is not told what the builder did.
 - **It stops instead of guessing**: a question, two rounds failing for the same reason, or a failing
-  check before it starts.
+  check before it starts. It asks only about what a user would see or a business rule; where the
+  repository already does the same thing one way, it follows it and lists that as an assumption.
 - `--qa` fixes only the failures a `qa-feature` run confirmed.
 
 Needs the Workflow tool ("Dynamic workflows" in `/config`).

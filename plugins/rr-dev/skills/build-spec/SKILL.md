@@ -91,9 +91,10 @@ Whatever the workflow says:
 
 Write `<dir>/report.md`, in English: the result, a table of requirements (or QA failures) with code,
 test, state and round, what sent each round back, the agents with their model, the questions, the
-suggestions and doubts, the commits since the base and the last exit code of each check.
+assumptions the plan and the builders took from the repository, the suggestions and doubts, the commits since the base and the last exit code of each check.
 
-Tell the user, in their language and in a few lines: the result, and the next step.
+Tell the user, in their language and in a few lines: the result, and the next step. List the
+assumptions apart, one line each: the user checks them in the report and in QA.
 
 - **Passed**: `/rr-dev:qa-feature <feature>`. With `--qa`, it runs again the cases that failed.
 - **Stopped with a question**: show it with its options. If the spec does not decide it,
