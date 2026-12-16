@@ -1,0 +1,103 @@
+---
+name: build-spec
+description: Builds an approved spec on its branch with a workflow of agents (plan, build with tests first, check, verify, documents) and local commits only. With --qa, fixes only the failures a qa-feature run confirmed.
+argument-hint: <spec path> [--qa <run directory>]
+disable-model-invocation: true
+allowed-tools: Read, Grep, Glob
+---
+
+# Build an approved spec
+
+Arguments: `$ARGUMENTS`. The first one is the spec, such as `docs/specs/<feature>.md`. With
+`--qa <run directory>`, the run of `qa-feature` whose failures this fixes.
+
+Three rules hold from start to end:
+
+- **The approved spec is the authority.** Nobody changes it here. A gap in it stops the build and goes
+  back to the owner, through `/rr-dev:write-spec <feature>`.
+- **Local commits only.** No push, no pull request, nothing published. The owner approved the spec,
+  not its publication.
+- **You never judge your own work.** The agent that verifies is not the one that builds, and it is not
+  told what the builder did.
+
+## 1. Check that it can start
+
+Stop and say why at the first one that fails:
+
+1. The Workflow tool is available. If it is not, it may be off in `/config` ("Dynamic workflows"). Do
+   not run the agents by hand instead.
+2. The spec is committed on the current branch, says it is approved, and the current branch is not the
+   default branch.
+3. `git diff --ignore-cr-at-eol HEAD` is empty: no uncommitted changes. Never stash or discard them.
+4. With `--qa`: read `<run directory>/review.tsv` and `report.md`. Take the cases that the runner
+   reported as `fail` and the review `confirmed`. With none, there is nothing to fix.
+
+The base is `git merge-base HEAD origin/<default branch>`.
+
+## 2. Prepare the checks
+
+Find the commands, in this order: the first code block under `## Verification` in `REVIEW.md`; the
+default commands of the stack, in `${CLAUDE_PLUGIN_ROOT}/skills/audit-pr/stacks/`; otherwise ask the
+user. Never invent them.
+
+Make a directory in your scratchpad, `<dir>`, and write in it:
+
+- `commands.txt`: the commands, one per line, unchanged.
+- `facts`: two lines, `tests=local` and `head=current`.
+
+If a tool of the commands is not on `PATH`, find its directory in the instructions of this machine
+(`CLAUDE.local.md` or the user's `CLAUDE.md`). That is the `toolsDir`.
+
+Run the checks once before building, in the background or with the longest timeout:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/skills/audit-pr/scripts/run-verification.sh" "<dir>" ["<toolsDir>"]
+```
+
+If they fail, stop: a failure that comes before the build would send the builder after it.
+
+## 3. Run the workflow
+
+Read the spec's requirement numbers and its "Read first" list. Call the Workflow tool with
+`scriptPath` `${CLAUDE_SKILL_DIR}/workflows/build.js` and these `args`, as a JSON object:
+
+| Key | Value |
+|---|---|
+| `repo` | the absolute path of the repository |
+| `spec` | the absolute path of the spec |
+| `base`, `branch` | the base commit and the current branch |
+| `today` | today's date |
+| `requirements` | the requirement numbers, such as `["R1", "R2"]` |
+| `readFirst` | the absolute paths of `REVIEW.md` if there is one, and of the spec's "Read first" |
+| `checkDir`, `toolsDir` | `<dir>`, and the tools directory or `""` |
+| `verifyScript` | the absolute path of `run-verification.sh` above |
+| `maxRounds` | 3; 2 with `--qa` |
+| `qa` | `null`, or `{ "dir": <run directory>, "failures": [...] }`, one entry per confirmed failure: `case`, `rule`, `expected`, `observed`, `evidence` |
+
+It plans, builds with tests first, runs the checks, verifies each requirement and repeats with only what
+failed, up to `maxRounds`. It stops early when two rounds fail for the same reason, or when an agent has a
+question. Then it writes the documents of "Done when".
+
+## 4. Check the result yourself
+
+Whatever the workflow says:
+
+1. Run the checks again with the same script. The last run must be on the last commit.
+2. Read the diff since the base. Look for a test deleted or weakened (`git diff --diff-filter=D <base>`
+   and the assertions that changed), work outside the spec, and the spec's numbers outside it.
+3. For a requirement marked `needs the app`, say which QA case will show it.
+
+## 5. Report
+
+Write `<dir>/report.md`, in English: the result, a table of requirements (or QA failures) with code,
+test, state and round, what sent each round back, the agents with their model, the questions, the
+suggestions and doubts, the commits since the base and the last exit code of each check.
+
+Tell the user, in their language and in a few lines: the result, and the next step.
+
+- **Passed**: `/rr-dev:qa-feature <feature>`. With `--qa`, it runs again the cases that failed.
+- **Stopped with a question**: show it with its options. If the spec does not decide it,
+  `/rr-dev:write-spec <feature>` amends it, and then this skill runs again.
+- **Stopped after the rounds**: show what keeps failing. The user decides.
+
+Do not push and do not open a pull request.
