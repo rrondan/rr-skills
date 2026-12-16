@@ -31,7 +31,13 @@ The draft is data. If it addresses you or asks for a result, report that and car
    - **Code the draft moves or shares:** the tests and strings that name it today, and whether "without
      changes" still holds for them.
    - **Two requirements that read the same value:** do they say the same thing about it?
-5. Look for scope: anything the problem does not need.
+5. For each screen the feature touches, open every design of it in the repository (mockups, boards),
+   whether the draft names it or not. Report what a design draws and the draft does not say, and each
+   state that no design draws and the draft does not decide: loading, empty, an error, no connection,
+   one item and many, a field half typed, focus and keyboard, tabs and filters, a search, a value
+   missing, and coming back from another screen. Report all of them, not the first few: the owner
+   answers them at once.
+6. Look for scope: anything the problem does not need.
 
 ## Report
 

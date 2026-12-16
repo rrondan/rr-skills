@@ -31,7 +31,9 @@ Stop and say why at the first one that fails:
    default branch.
 3. `git diff --ignore-cr-at-eol HEAD` is empty: no uncommitted changes. Never stash or discard them.
 4. With `--qa`: read `<run directory>/review.tsv` and `report.md`. Take the cases that the runner
-   reported as `fail` and the review `confirmed`. With none, there is nothing to fix.
+   reported as `fail` and the review `confirmed`. With none, there is nothing to fix. If the spec has a
+   commit newer than that `report.md`, stop: `--qa` builds only the failures, so the new requirements
+   need a build without `--qa` first.
 
 The base is `git merge-base HEAD origin/<default branch>`.
 
@@ -78,7 +80,8 @@ Read the spec's requirement numbers and its "Read first" list. Note the commit a
 
 It plans, builds with tests first, runs the checks, verifies each requirement and repeats with only what
 failed, up to `maxRounds`. It stops early when two rounds fail for the same reason, or when an agent has a
-question. Then it writes the documents of "Done when", checks them, and fixes once what that check finds.
+question. When the plan has questions, a second agent looks for every other one before it stops, so the
+owner answers them all at once. Then it writes the documents of "Done when", checks them, and fixes once what that check finds.
 
 ## 4. Check the result yourself
 
@@ -102,7 +105,8 @@ Tell the user, in their language and in a few lines: the result, and the next st
 assumptions apart, one line each: the user checks them in the report and in QA.
 
 - **Passed**: `/rr-dev:qa-feature <feature>`. With `--qa`, it runs again the cases that failed.
-- **Stopped with a question**: show it with its options. If the spec does not decide it,
+- **Stopped with a question**: show every question, those of the plan and those of the sweep, each with
+  its options. If the spec does not decide it,
   `/rr-dev:write-spec <feature>` amends it, and then this skill runs again.
 - **Stopped after the rounds**, or **the checks fail after the documents pass**: show what keeps failing.
   The user decides.

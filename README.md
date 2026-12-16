@@ -17,6 +17,8 @@ has the draft reviewed cold by a separate agent, and commits it on a new branch 
 
 - **The repository is right.** A requirement the code shows to be impossible is not written.
 - **Requirements cite the project's rules.** Tests and commits name those rules, never the spec's numbers.
+- **Every screen in every state.** It reads the designs of the feature's screens, copies what they draw,
+  and asks about each state no design draws, all at once.
 - **It amends too.** When testing finds a gap, it adds to the approved spec and records why, without
   deleting anything.
 
@@ -31,9 +33,11 @@ to three rounds. Then it writes the documents the spec names, checks them, and f
 - **It stops instead of guessing**: a question, two rounds failing for the same reason, or a failing
   check before it starts. It asks only about what a user would see or a business rule; where the
   repository already does the same thing one way, it follows it and lists that as an assumption.
+  When the plan has questions, a second agent looks for the rest first, so you answer them all at once.
 - **It never rewrites history.** Its agents fix a mistake with a new commit and leave the working tree
   clean, and the skill checks afterwards that no earlier commit changed.
-- `--qa` fixes only the failures a `qa-feature` run confirmed.
+- `--qa` fixes only the failures a `qa-feature` run confirmed. If the spec changed after that run, it
+  asks for a build without `--qa` first.
 
 Needs the Workflow tool ("Dynamic workflows" in `/config`).
 

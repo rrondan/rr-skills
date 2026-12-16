@@ -34,6 +34,11 @@ what a user sees: that is a question. When the repository already does the same 
 and go on. Write in "assumptions", one line each, every choice you made that the spec does not decide: with
 the file:line you followed, or "no precedent" when the repository has none.`
 
+const SCREENS = `For each screen the spec touches, open every design of it that the spec or the repository has, and go
+through its states: loading, empty, an error, no connection, one item and many, a field half typed, focus and
+keyboard, tabs and filters, a search, a value missing, and coming back from another screen. A state that no
+design draws and the spec does not decide, and that changes what a user sees, is a question.`
+
 const BUILD_RULES = `
 For each task: the test first, run it and see it fail for the reason the task gives, then the smallest code
 that passes it. Never weaken or delete a test, a rule or a fixture to get a green result.
@@ -106,10 +111,25 @@ the fix, with the test that will fail without it.`
 ${A.base}, and plan only what is not met yet. Each task names the requirements it covers and the tests that will prove them.`}
 Return the tasks in build order. Look for every question before you return, not only the first one.
 ${QUESTIONS}
+${qaMode ? '' : SCREENS}
 An empty list of questions is right when there is none.`, { schema: PLAN, label: 'plan', phase: 'Plan' })
 
 if (!plan) return { result: 'stopped', why: 'the Plan agent failed' }
-if (plan.questions.length) return { result: 'stopped', why: 'the plan has questions', plan }
+if (plan.questions.length && qaMode) return { result: 'stopped', why: 'the plan has questions', plan }
+if (plan.questions.length) {
+  // The owner answers once: before stopping, a second reader looks for every other question.
+  const sweep = await agent(`You are the Question sweep. Read only.${COMMON}
+The Plan step stopped with these questions for the owner:
+${JSON.stringify(plan.questions, null, 2)}
+The owner will answer them before any code is written. Find every other question the build would stop at, so the
+owner answers all of them at once. Go through the spec requirement by requirement, and the code it concerns.
+${SCREENS}
+${QUESTIONS}
+Return only questions that are not in the list above. An empty list is right when there is none.`,
+  { schema: obj({ questions: strArr, assumptions: strArr }), label: 'sweep', phase: 'Plan' })
+  const questions = [...plan.questions, ...(sweep ? sweep.questions : [])]
+  return { result: 'stopped', why: sweep ? 'the plan has questions' : 'the plan has questions; the sweep agent failed', plan, sweep, questions }
+}
 if (!plan.tasks.length) return { result: 'stopped', why: 'the plan has no tasks: the branch may already meet the spec', plan }
 
 const rounds = []
