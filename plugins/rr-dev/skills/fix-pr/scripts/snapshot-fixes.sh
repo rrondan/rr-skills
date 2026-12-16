@@ -8,7 +8,7 @@
 # changes the working tree. It creates <dir>/self/ in the layout the reviewers of
 # audit-pr read, holding only the commits start..HEAD:
 #
-#   pr.md         the subjects and bodies of those commits
+#   pr.md         the subjects of those commits; their bodies may hold the author's reasons
 #   pr.diff       start..HEAD
 #   files.txt     added, deleted and path of each changed file ("-" means binary)
 #   rules.md      the rules of the audit (if there are any)
@@ -40,7 +40,7 @@ g() { git -c core.quotePath=false "$@"; }
 g diff --no-ext-diff --no-textconv --no-color "$start" "$head" > "$out/pr.diff"
 g diff --numstat --no-renames "$start" "$head" > "$out/files.txt"
 [[ -s "$out/files.txt" ]] || die "the fix commits change nothing"
-{ echo "# Fixes made after an audit"; echo; g log --reverse --format='## %s%n%n%b' "$start..$head"; } > "$out/pr.md"
+{ echo "# Fixes made after an audit"; echo; g log --reverse --format='- %s' "$start..$head"; } > "$out/pr.md"
 
 # A private index, as in collect-context.sh.
 snapshot() {
