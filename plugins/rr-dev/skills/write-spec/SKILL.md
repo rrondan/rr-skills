@@ -25,7 +25,8 @@ If `docs/specs/<feature>.md` already exists on the current branch, skip to "Amen
 
 Read `CLAUDE.md`, `REVIEW.md` if there is one, the rules and the plan of the project that concern the
 feature, and the code it would change. Find where the project numbers its rules: requirements cite
-those identifiers.
+those identifiers. If the feature has screens and the repository has designs of them (mockups, boards),
+read every one of them.
 
 If the name of the feature and the plan are not enough to know what is wanted, ask once, briefly.
 
@@ -37,6 +38,10 @@ of the project's documents:
 - One behaviour per requirement, with exact data, limits and the rule it comes from.
 - Each requirement says how it is checked. Anything a test cannot see goes to QA in the app.
 - Every text on screen, word for word.
+- Each screen in every state: loading, empty, an error, no connection, one item and many, a field half
+  typed, focus and keyboard, tabs and filters, a search, a value missing, and coming back from another
+  screen. What a design draws is copied into the spec, and the design is named in "Read first". What no
+  design draws is decided by a rule, or it is an open question.
 - What already exists and must not break, and what happens to existing data.
 - "Done when" lists the documents that would become false, and what each one gains.
 - "Notes for whoever builds it": the traps you found while reading.
@@ -73,12 +78,15 @@ An approved spec changes when testing shows that it is silent or ambiguous. A fa
 says is not a change: it goes to `/rr-dev:build-spec <spec> --qa <run>`.
 
 1. Read the spec, and the QA report or the question the user brings.
-2. Propose the change: the requirements it adds or rewrites, and the decision it records. Keep the
+2. If the questions come from a stopped build, check them against the designs and go through the
+   states of each screen the change touches, as in "2. Draft": bring the owner every open question at once, so
+   the build does not stop again for the next one.
+3. Propose the change: the requirements it adds or rewrites, and the decision it records. Keep the
    numbers: a new requirement takes the next one, a dropped one is struck through with the reason,
    never deleted.
-3. Add an entry to "Changes": the date, what changed and why.
-4. Offer a cold review (step 3) when the change adds a behaviour; the user decides.
-5. **Stop and wait for a yes.** Then commit only the spec on the current branch.
+4. Add an entry to "Changes": the date, what changed and why.
+5. Offer a cold review (step 3) when the change adds a behaviour; the user decides.
+6. **Stop and wait for a yes.** Then commit only the spec on the current branch.
 
 Tell the user the next step: `/rr-dev:build-spec docs/specs/<feature>.md`, which builds only what the
 code does not meet yet.
