@@ -21,8 +21,8 @@ has the draft reviewed cold by a separate agent, and commits it on a new branch 
   and goes through each state no design draws. Screen details follow the closest screen of the app; it
   asks only about what changes what a user can do, the data, or a business rule, all at once.
 - **Designs end up matching what was built.** Where the spec departs from a design or adds to it, the
-  spec lists the difference. After QA, the designs are updated from that list and you approve them
-  before the push.
+  spec lists the difference, and each build keeps its screen choices in `docs/specs/<feature>.screens.md`.
+  After QA, the designs are updated from both and you approve them before the push, or record why they wait.
 - **It amends too.** When testing finds a gap, it adds to the approved spec and records why, without
   deleting anything.
 

@@ -41,7 +41,8 @@ never their numbers.
 
 <Only if the feature's screens have designs. Each place where this spec decides something other than a
 design, or adds what no design draws. After QA passes, the designs are updated from this table and from
-the build report's assumptions that begin with "Screen:", and the owner approves them before the push.>
+the builds' screen choices in `docs/specs/<feature>.screens.md`. The owner approves them before the push,
+or records why they wait.>
 
 | Design | What the spec decides | Decision or requirement |
 |---|---|---|

@@ -103,10 +103,14 @@ Write `<dir>/report.md`, in English: the result, a table of requirements (or QA 
 test, state and round, what sent each round back, the agents with their model, the questions, the
 assumptions of every agent, those taken from the repository and those with no precedent, the suggestions and doubts, the commits since the base and the last exit code of each check.
 
-Tell the user, in their language and in a few lines: the result, and the next step. List the
-assumptions apart, one line each, those that begin with "Screen:" first: the user checks them in the report,
-and the screen ones in the app. With the spec's "Differences from the designs", the screen ones are what the
-designs are updated with after QA.
+If code was committed and the assumptions have lines that begin with "Screen:", keep them where the next
+runs and `qa-feature` find them, since `<dir>` may be cleared: append them to
+`docs/specs/<feature>.screens.md`, under a heading with today's date and the commit at `HEAD`, and commit
+only that file. Each run appends; nothing is deleted.
+
+Tell the user, in their language and in a few lines: the result, the path of `report.md`, and the next
+step. List the assumptions apart, one line each, those that begin with "Screen:" first: the user checks
+them in the report, and the screen ones in the app. After QA passes, the designs are updated with them.
 
 - **Passed**: `/rr-dev:qa-feature <feature>`. With `--qa`, it runs again the cases that failed.
 - **Stopped with a question**: show every question, those of the plan and those of the sweep, each with

@@ -36,10 +36,11 @@ const QUESTIONS = `Stop with a question in "questions" only when the answer chan
 business rule, and neither the spec nor the repository decides it, or when a rule says to stop and ask.
 When the repository already does the same thing one way, follow it and go on. A screen detail that neither
 the spec nor a design decides (focus, a loading or error state, a heading, a label, a refresh, going back)
-follows the closest screen of the app that has it; with none, choose. Write in "assumptions", one line each,
-every choice you made that the spec does not decide: with the file:line you followed, or "no precedent" when
-the repository has none. Begin the line of a screen detail with "Screen:": the owner checks those in the
-build report, and the designs are updated with them.`
+follows the closest screen of the app that has it; with none, choose, unless it changes what a user can do,
+the data or a business rule: then it is a question. Write in "assumptions", one line each, every choice you
+made that the spec does not decide: with the file:line you followed, or "no precedent" when the repository
+has none. Begin the line of a screen detail with "Screen:": the owner checks those, and the designs are
+updated with them.`
 
 const SCREENS = `For each screen the spec touches, open every design of it that the spec or the repository has, and go
 through its states: loading, empty, an error, no connection, one item and many, a field half typed, focus and
