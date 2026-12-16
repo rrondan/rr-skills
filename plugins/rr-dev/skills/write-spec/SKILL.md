@@ -86,8 +86,9 @@ says is not a change: it goes to `/rr-dev:build-spec <spec> --qa <run>`.
 2. If the questions come from a stopped build, check them against the designs and go through the
    states of each screen the change touches, as in "2. Draft": bring the owner every open question at once, so
    the build does not stop again for the next one.
-3. Propose the change: the requirements it adds or rewrites, the decision it records, and the rows it
-   adds to "Differences from the designs". Keep the
+3. Propose the change: the requirements it adds or rewrites, the decision it records, the rows it adds
+   to "Differences from the designs", and, as in "2. Draft", the line of "Done when" that marks those
+   designs as out of date. Keep the
    numbers: a new requirement takes the next one, a dropped one is struck through with the reason,
    never deleted.
 4. Add an entry to "Changes": the date, what changed and why.

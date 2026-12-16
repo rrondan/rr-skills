@@ -74,7 +74,7 @@ Read the spec's requirement numbers and its "Read first" list. Note the commit a
 | `head` | the commit at `HEAD` before this call |
 | `today` | today's date |
 | `requirements` | the requirement numbers, such as `["R1", "R2"]` |
-| `readFirst` | the absolute paths of `REVIEW.md` if there is one, of the spec's "Read first", and of `docs/specs/<feature>.screens.md` if it exists |
+| `readFirst` | the absolute paths of `REVIEW.md` if there is one, and of the spec's "Read first" |
 | `checkDir`, `toolsDir` | `<dir>`, and the tools directory or `""` |
 | `verifyScript` | the absolute path of `run-verification.sh` above |
 | `maxRounds` | 3; 2 with `--qa` |
@@ -89,8 +89,8 @@ owner answers them all at once. Then it writes the documents of "Done when", che
 
 Whatever the workflow says:
 
-1. If code was committed and the assumptions have lines that begin with "Screen:", keep them where the
-   next runs and `qa-feature` find them, since `<dir>` may be cleared: append them to
+1. If code was committed and the assumptions have lines that begin with "Screen:", keep those that the
+   code at `HEAD` still does where `qa-feature` finds them, since `<dir>` may be cleared: append them to
    `docs/specs/<feature>.screens.md`, under a heading with today's date and the commit at `HEAD`, and
    commit only that file. Each run appends; nothing is deleted.
 2. Run the checks again with the same script. The last run must be on the last commit.
