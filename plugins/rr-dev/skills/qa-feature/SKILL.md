@@ -15,7 +15,7 @@ Three rules hold from start to end:
 - **The rules decide what is right, not the code.** An expected result comes from a written rule. If
   you had to read the code to know it, it is not a case: it is a question for the user.
 - **Nobody changes a case to make it pass.** The cases are fixed before the app opens.
-- **You report, you do not fix.** No change to the code, and nothing is published.
+- **You report, you do not fix.** No change to the code. Nothing is published without a yes, and only at the end.
 
 ## 1. Find the driver
 
@@ -29,7 +29,8 @@ It must start the app on throwaway data. If it can touch real data, stop and say
 The cases live in `docs/qa/<feature>.md`. If the file exists, use it, and propose only the cases
 that the current rules are missing.
 
-Read the business rules, the invariants and the plan of the feature, and the demo data. Write the
+Read the business rules, the invariants and the plan of the feature, its approved spec if
+`docs/specs/<feature>.md` exists, and the demo data. Write the
 file following [templates/cases.md](templates/cases.md), in the language of the project's documents:
 
 - Each case names the rule it comes from. Cover each rule of the feature, or say why not.
@@ -100,7 +101,20 @@ happened, what the rule says, and the evidence. Look for its cause in the code n
 List apart what the runner noticed and no case asks about. Those are observations, not failures: check
 them against the rules, and let the user decide.
 
-Do not fix anything. Offer the next step: a failure is fixed in its own change, with a test, and the
-cases are run again.
+Do not fix anything. Sort each confirmed failure and each observation, and say who takes it:
 
-If the cases are new, offer to commit `docs/qa/<feature>.md`. Ask before any push.
+| What it is | Who takes it |
+|---|---|
+| The app does not do what the spec or a rule says | With a spec: `/rr-dev:build-spec docs/specs/<feature>.md --qa <dir>`. Without one: its own change, with a test |
+| The spec or the rules do not say, or say it two ways | The user decides; then `/rr-dev:write-spec <feature>` amends the spec |
+| It was there before this feature, or is outside its scope | A record in the project's list of debt, if the user agrees |
+
+After a fix, the cases are run again.
+
+If the cases are new, offer to commit `docs/qa/<feature>.md`.
+
+**Publishing.** When the branch has a spec in `docs/specs/`, nothing confirmed is left to fix, and the
+user has decided what to do with the rest, offer to push the branch and open the pull request. **Ask,
+and wait for a yes.** Follow the rules of the repository for both. The body says what the spec asks,
+with its path; the commits; the checks; the QA result and what it did not test; and what was left out.
+Then tell the user to run `/rr-dev:audit-pr` on it once its CI finishes.

@@ -1,0 +1,155 @@
+export const meta = {
+  name: 'build-spec',
+  description: 'Build an approved spec on the current branch: plan, build with tests first, check, verify, then documents',
+  whenToUse: 'Started by the rr-dev build-spec skill, which passes the arguments',
+  phases: [
+    { title: 'Plan' },
+    { title: 'Build' },
+    { title: 'Check', model: 'sonnet' },
+    { title: 'Verify', model: 'sonnet' },
+    { title: 'Documents' },
+  ],
+}
+
+// args: { repo, spec, base, branch, today, requirements: ['R1', ...], readFirst: [paths],
+//         checkDir, verifyScript, toolsDir (or ''), maxRounds, qa: null | { dir, failures: [...] } }
+const A = args
+const qaMode = Boolean(A.qa && A.qa.failures && A.qa.failures.length)
+const check = `bash "${A.verifyScript}" "${A.checkDir}"${A.toolsDir ? ` "${A.toolsDir}"` : ''}`
+
+const COMMON = `
+Repository: ${A.repo}, branch ${A.branch}. Run every command from there. The work starts at commit ${A.base}.
+Spec, approved by the owner: ${A.spec}. It decides what is built. Never change it.
+Read first, before anything else: ${A.readFirst.join(', ')}.
+Commits on this local branch only. No push, no pull request, nothing published, no new dependency, no other
+folder or branch. Never use git stash: other folders of the repository share it. Do not start the app: its
+window would open on the owner's desktop.
+A file whose only change is its line endings is not a change: never commit it.`
+
+const BUILD_RULES = `
+For each task: the test first, run it and see it fail for the reason the task gives, then the smallest code
+that passes it. Never weaken or delete a test, a rule or a fixture to get a green result.
+Commit with the commit style of the repository, one commit per task that stands on its own. Add files by
+name, never all of them. Follow every rule of CLAUDE.md that applies before a commit.
+Tests, comments, documents and commit messages name the project's rules, never the spec's numbers
+(R1, P1): those exist only in the spec.
+If the spec does not decide something and the repository does not answer it, or a rule says to stop and
+ask, do not guess: return it in "questions" and stop.`
+
+const strArr = { type: 'array', items: { type: 'string' } }
+const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties) })
+const PLAN = obj({
+  tasks: { type: 'array', items: obj({ title: { type: 'string' }, detail: { type: 'string' }, covers: strArr, tests: strArr }) },
+  questions: strArr,
+})
+const BUILD = obj({ summary: { type: 'string' }, commits: strArr, redSeen: strArr, suggestions: strArr, questions: strArr })
+const CHECK = obj({ exitCode: { type: 'integer' }, commands: { type: 'array', items: obj({ command: { type: 'string' }, exitCode: { type: 'integer' } }) }, failures: strArr })
+const VERIFY = obj({
+  items: { type: 'array', items: obj({ id: { type: 'string' }, state: { type: 'string', enum: ['met', 'not met', 'needs the app'] }, code: { type: 'string' }, test: { type: 'string' }, reason: { type: 'string' } }) },
+  violations: { type: 'array', items: obj({ kind: { type: 'string' }, where: { type: 'string' }, detail: { type: 'string' } }) },
+  suggestions: strArr,
+})
+
+const NUMBERS = `Look for the spec's numbers outside the spec: read the lines added since ${A.base} with
+\`git diff -U0 ${A.base} -- . ":(exclude)docs/specs" | grep "^+"\`, and the messages of \`git log ${A.base}..\`. Report each R or P
+number that refers to the spec.`
+
+const qaList = qaMode ? JSON.stringify(A.qa.failures, null, 2) : ''
+const ids = qaMode ? A.qa.failures.map(f => f.case) : A.requirements
+
+const checkPrompt = () => `You are the Check step. Change nothing, fix nothing, interpret nothing.${COMMON}
+Run exactly this with the Bash tool, with a timeout of 600000 ms:
+${check}
+Then read ${A.checkDir}/local-run.log. Return the exit code of the script, each command with its exit code, and
+in "failures" each error or failing test word for word, one per entry. If the script refused before running
+anything, its message is the only failure.`
+
+const verifyPrompt = () => `You are the Verify step. Change nothing. You are not told what the builder did, on purpose.${COMMON}
+Judge the work since ${A.base} (git diff ${A.base}, git log ${A.base}..) against the spec. Read the code and the tests yourself.
+${qaMode
+  ? `These failures were found by testing the app. For each one, by its case id: "met" only if the code now gives
+the expected result and a test would fail without the fix; otherwise "not met". "needs the app" when only the app
+can show it, and everything else of it is met.
+${qaList}
+Also check that every requirement of the spec that was met before is still met; report any that broke in "violations".`
+  : `For each requirement ${A.requirements.join(', ')}: "met", "not met" or "needs the app", with file:line of the code
+and of the test. A test that would still pass with the feature removed proves nothing: that is "not met". "needs
+the app" only when the spec says the requirement is checked in the app, and everything else of it is met.`}
+In "violations": anything outside the scope of the spec, any test weakened or deleted, any broken rule of
+CLAUDE.md or of the files to read first, uncommitted work, and the spec's numbers written outside it. ${NUMBERS}
+The documents of "Done when" are written later: their absence is not a failure now.
+What does not block goes to "suggestions".`
+
+phase('Plan')
+const plan = await agent(`You are the Plan step. Read only.${COMMON}
+${qaMode
+  ? `Testing the app found these failures against the spec:\n${qaList}\nFor each one, find the cause in the code and plan
+the fix, with the test that will fail without it.`
+  : `Read the spec, the rules it names and the code it concerns. Compare it with what this branch already has since
+${A.base}, and plan only what is not met yet. Each task names the requirements it covers and the tests that will prove them.`}
+Return the tasks in build order, and in "questions" only what the spec does not decide and the repository does
+not answer. An empty list is right when there is none.`, { schema: PLAN, label: 'plan', phase: 'Plan' })
+
+if (!plan) return { result: 'stopped', why: 'the Plan agent failed' }
+if (plan.questions.length) return { result: 'stopped', why: 'the plan has questions', plan }
+if (!plan.tasks.length) return { result: 'stopped', why: 'the plan has no tasks: the branch may already meet the spec', plan }
+
+const rounds = []
+let failures = null
+let passed = false
+let stopWhy = null
+let previous = []
+
+for (let round = 1; round <= A.maxRounds; round++) {
+  const build = await agent(`You are the Build step, round ${round}.${COMMON}${BUILD_RULES}
+The documents of "Done when" are not written now: a later pass does it. In "redSeen" say, per task, the failure you saw before the code.
+${failures
+  ? `Fix only these failures of the previous round, and commit the fixes:\n${JSON.stringify(failures, null, 2)}\nThe plan, for context:\n${JSON.stringify(plan.tasks, null, 2)}`
+  : `The plan:\n${JSON.stringify(plan.tasks, null, 2)}`}`, { schema: BUILD, label: `build:${round}`, phase: 'Build' })
+  if (!build) { stopWhy = 'the Build agent failed'; break }
+  if (build.questions.length) { rounds.push({ round, build }); stopWhy = 'the builder has questions'; break }
+
+  const checked = await agent(checkPrompt(), { schema: CHECK, label: `check:${round}`, phase: 'Check', model: 'sonnet' })
+  if (!checked) { rounds.push({ round, build }); stopWhy = 'the Check agent failed'; break }
+  const verified = await agent(verifyPrompt(), { schema: VERIFY, label: `verify:${round}`, phase: 'Verify', model: 'sonnet' })
+  if (!verified) { rounds.push({ round, build, checked }); stopWhy = 'the Verify agent failed'; break }
+  rounds.push({ round, build, checked, verified })
+
+  const notMet = verified.items.filter(r => r.state === 'not met')
+  const missing = ids.filter(id => !verified.items.some(r => r.id === id))
+  log(`Round ${round}: check exit ${checked.exitCode}, ${notMet.length} not met, ${verified.violations.length} violations`)
+  if (missing.length) { stopWhy = `Verify left out: ${missing.join(', ')}`; break }
+  if (checked.exitCode === 0 && !notMet.length && !verified.violations.length) { passed = true; break }
+
+  const keys = [
+    ...(checked.exitCode === 0 ? [] : (checked.failures.length ? checked.failures : ['check failed'])),
+    ...notMet.map(r => r.id),
+    ...verified.violations.map(v => `${v.kind}:${v.where}`),
+  ]
+  const repeated = keys.filter(k => previous.includes(k))
+  if (repeated.length) { stopWhy = `two rounds failed for the same reason: ${repeated.join('; ')}`; break }
+  previous = keys
+  failures = { check: checked.exitCode === 0 ? [] : checked.failures, notMet, violations: verified.violations }
+  if (round === A.maxRounds) stopWhy = `${A.maxRounds} rounds ended without passing`
+}
+
+if (!passed) return { result: 'stopped', why: stopWhy, plan, rounds }
+
+phase('Documents')
+const docs = await agent(`You are the last Build pass: documents only.${COMMON}${BUILD_RULES}
+${qaMode
+  ? 'Fix only the documents that the fixes of this run made false, if any. If none, commit nothing.'
+  : 'Write everything "Done when" of the spec asks of the documents, and nothing else, in the style of each document.'}
+Today is ${A.today}. Follow the repository's rules about closing records. The owner's decisions are written by their
+content, never by their numbers. Commit it.`, { schema: BUILD, label: 'documents', phase: 'Documents' })
+if (!docs || docs.questions.length) return { result: 'stopped', why: docs ? 'the documents pass has questions' : 'the documents agent failed', plan, rounds, docs }
+
+const docCheck = await agent(checkPrompt(), { schema: CHECK, label: 'check:documents', phase: 'Documents', model: 'sonnet' })
+const docVerify = await agent(`You are the Verify step for documents. Change nothing.${COMMON}
+Check the documents changed since ${A.base} against "Done when" of the spec: one entry per document it names, with
+file:line in "code" and "-" in "test". In "violations": a record deleted that should have moved, a document that now
+contradicts another or the code, anything outside the scope. ${NUMBERS}`, { schema: VERIFY, label: 'verify:documents', phase: 'Documents', model: 'sonnet' })
+
+const docsFailed = !docCheck || !docVerify || docCheck.exitCode !== 0
+  || docVerify.items.some(r => r.state === 'not met') || docVerify.violations.length > 0
+return { result: docsFailed ? 'documents need a fix' : 'passed', plan, rounds, docs, docCheck, docVerify }
