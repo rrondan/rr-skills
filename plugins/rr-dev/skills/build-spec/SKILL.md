@@ -74,7 +74,7 @@ Read the spec's requirement numbers and its "Read first" list. Note the commit a
 | `head` | the commit at `HEAD` before this call |
 | `today` | today's date |
 | `requirements` | the requirement numbers, such as `["R1", "R2"]` |
-| `readFirst` | the absolute paths of `REVIEW.md` if there is one, and of the spec's "Read first" |
+| `readFirst` | the absolute paths of `REVIEW.md` if there is one, of the spec's "Read first", and of `docs/specs/<feature>.screens.md` if it exists |
 | `checkDir`, `toolsDir` | `<dir>`, and the tools directory or `""` |
 | `verifyScript` | the absolute path of `run-verification.sh` above |
 | `maxRounds` | 3; 2 with `--qa` |
@@ -89,24 +89,23 @@ owner answers them all at once. Then it writes the documents of "Done when", che
 
 Whatever the workflow says:
 
-1. Run the checks again with the same script. The last run must be on the last commit.
+1. If code was committed and the assumptions have lines that begin with "Screen:", keep them where the
+   next runs and `qa-feature` find them, since `<dir>` may be cleared: append them to
+   `docs/specs/<feature>.screens.md`, under a heading with today's date and the commit at `HEAD`, and
+   commit only that file. Each run appends; nothing is deleted.
+2. Run the checks again with the same script. The last run must be on the last commit.
    `git status` must show nothing but files whose only change is their line endings.
-2. Check that no commit was rewritten: the commit that was `HEAD` before the workflow must still be an
+3. Check that no commit was rewritten: the commit that was `HEAD` before the workflow must still be an
    ancestor of `HEAD` (`git merge-base --is-ancestor <it> HEAD`). If it is not, say so first.
-3. Read the diff since the base. Look for a test deleted or weakened (`git diff --diff-filter=D <base>`
+4. Read the diff since the base. Look for a test deleted or weakened (`git diff --diff-filter=D <base>`
    and the assertions that changed), work outside the spec, and the spec's numbers outside it.
-4. For a requirement marked `needs the app`, say which QA case will show it.
+5. For a requirement marked `needs the app`, say which QA case will show it.
 
 ## 5. Report
 
 Write `<dir>/report.md`, in English: the result, a table of requirements (or QA failures) with code,
 test, state and round, what sent each round back, the agents with their model, the questions, the
 assumptions of every agent, those taken from the repository and those with no precedent, the suggestions and doubts, the commits since the base and the last exit code of each check.
-
-If code was committed and the assumptions have lines that begin with "Screen:", keep them where the next
-runs and `qa-feature` find them, since `<dir>` may be cleared: append them to
-`docs/specs/<feature>.screens.md`, under a heading with today's date and the commit at `HEAD`, and commit
-only that file. Each run appends; nothing is deleted.
 
 Tell the user, in their language and in a few lines: the result, the path of `report.md`, and the next
 step. List the assumptions apart, one line each, those that begin with "Screen:" first: the user checks

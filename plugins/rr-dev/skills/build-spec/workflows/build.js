@@ -106,7 +106,8 @@ and of the test. A test that would still pass with the feature removed proves no
 the app" only when the spec says the requirement is checked in the app, and everything else of it is met.`}
 In "violations": anything outside the scope of the spec, any test weakened or deleted, any broken rule of
 CLAUDE.md or of the files to read first, and uncommitted work (\`git status\`). A test moved with the code it
-tests, with the same assertions, is neither deleted nor weakened. ${NUMBERS}
+tests, with the same assertions, is neither deleted nor weakened. A file under docs/specs is a record of the
+spec and its builds, not work outside the scope. ${NUMBERS}
 ${HISTORY}
 The documents of "Done when" are written later: their absence is not a failure now.
 What does not block goes to "suggestions".`
