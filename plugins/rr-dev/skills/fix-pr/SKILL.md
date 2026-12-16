@@ -106,12 +106,19 @@ printed: `dir`, `rules`, `stack` and `rules_changed_by_pr`, and the instruction 
 method. Do not pass the verdict, the plan or your reasons: they are worth more when they do not know
 them.
 
+If a reviewer fails, or says it left files or `rules.md` unread, review that part yourself, or tell
+the user in step 7 what this review did not cover. Never report a review with no findings that did
+not read all the fixes.
+
 Then decide as the audit does:
 
 - **Verify each blocking claim yourself** in `<new dir>/head`. Drop what does not hold.
-- **A blocking finding that holds** is fixed as in step 4: a test first, its own commit. Run step 5
-  again, then this step once more. **Two reviews at most**: if the second still finds a blocking
-  problem that holds, stop and show it to the user with what you tried.
+- **A blocking finding that holds is fixed only if it stays inside the agreed plan**: it is a mistake
+  of your own fix, and the fix needs no decision. Fix it as in step 4: a test first, its own commit.
+  Run step 5 again, then this step once more. **Two reviews at most**: if the second still finds a
+  blocking problem that holds, stop and show it to the user with what you tried.
+- **A blocking finding that needs a decision or goes beyond the plan** is not fixed. Stop, show it
+  with the options, as in step 3, and wait for the answer.
 - **Suggestions are not fixed** and not published. Show them to the user in one line each.
 
 ## 7. Publish

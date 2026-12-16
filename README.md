@@ -66,7 +66,8 @@ runs the verification commands, reviews its own fixes, and answers in the pull r
 - **It does not stretch a pull request that passed.** With nothing blocking, it recommends merging first
   and leaving the suggestions for the next change that touches those files.
 - **It reviews its fixes before publishing.** The audit's two reviewers read only the new commits, cold,
-  and a blocking problem they find is fixed then, in private, two reviews at most. It saves an audit round.
+  A blocking mistake of its own fix is fixed then, in private, two reviews at most; one that needs a
+  decision or goes beyond the plan comes back to you first. It saves an audit round.
 - **It never approves itself.** That review is not the audit: the push leaves the pull request without
   one until you run `audit-pr` again.
 - `--new-branch` puts the fixes on a new branch from the default branch, for a pull request that is
