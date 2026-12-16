@@ -96,7 +96,7 @@ Whatever the workflow says:
 
 Write `<dir>/report.md`, in English: the result, a table of requirements (or QA failures) with code,
 test, state and round, what sent each round back, the agents with their model, the questions, the
-assumptions the plan and the builders took from the repository, the suggestions and doubts, the commits since the base and the last exit code of each check.
+assumptions of every agent, those taken from the repository and those with no precedent, the suggestions and doubts, the commits since the base and the last exit code of each check.
 
 Tell the user, in their language and in a few lines: the result, and the next step. List the
 assumptions apart, one line each: the user checks them in the report and in QA.

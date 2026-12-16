@@ -26,8 +26,6 @@ folder or branch. Never use git stash: other folders of the repository share it.
 window would open on the owner's desktop.
 Never rewrite a commit that exists: no rebase, amend, reset, cherry-pick, filter-branch or other history
 rewrite. A mistake in a commit is fixed by a new commit.
-Before you return, leave the working tree clean: every change of yours committed, or undone with
-\`git checkout -- <file>\` or by deleting the file you created.
 A file whose only change is its line endings is not a change: never commit it.`
 
 const QUESTIONS = `Stop with a question in "questions" only when the answer changes what a user sees or does, or a business
@@ -41,6 +39,8 @@ For each task: the test first, run it and see it fail for the reason the task gi
 that passes it. Never weaken or delete a test, a rule or a fixture to get a green result.
 Commit with the commit style of the repository, one commit per task that stands on its own. Add files by
 name, never all of them. Follow every rule of CLAUDE.md that applies before a commit.
+Before you return, leave the working tree clean: every change of yours committed, or undone with
+\`git checkout -- <file>\` or by deleting the file you created.
 Tests, comments, documents and commit messages name the project's rules, never the spec's numbers
 (R1, P1): those exist only in the spec.
 ${QUESTIONS}`
@@ -58,7 +58,11 @@ const VERIFY = obj({
   items: { type: 'array', items: obj({ id: { type: 'string' }, state: { type: 'string', enum: ['met', 'not met', 'needs the app'] }, code: { type: 'string' }, test: { type: 'string' }, reason: { type: 'string' } }) },
   violations: { type: 'array', items: obj({ kind: { type: 'string' }, where: { type: 'string' }, detail: { type: 'string' } }) },
   suggestions: strArr,
+  historyRewritten: { type: 'boolean' },
 })
+
+const HISTORY = `Run \`git merge-base --is-ancestor ${A.head || A.base} HEAD\`. If it fails, commits that existed before
+this run were rewritten: set "historyRewritten" to true. Otherwise set it to false.`
 
 const NUMBERS = `Look for the spec's numbers outside the spec. In the lines added since ${A.base}, read with
 \`git diff -U0 ${A.base} -- . ":(exclude)docs/specs" | grep "^+"\`, each R or P number that refers to the spec is a
@@ -87,9 +91,9 @@ Also check that every requirement of the spec that was met before is still met; 
 and of the test. A test that would still pass with the feature removed proves nothing: that is "not met". "needs
 the app" only when the spec says the requirement is checked in the app, and everything else of it is met.`}
 In "violations": anything outside the scope of the spec, any test weakened or deleted, any broken rule of
-CLAUDE.md or of the files to read first, uncommitted work (\`git status\`), and a rewritten history: the command
-\`git merge-base --is-ancestor ${A.head || A.base} HEAD\` must succeed. A test moved with the code it tests, with the same assertions, is neither
-deleted nor weakened. ${NUMBERS}
+CLAUDE.md or of the files to read first, and uncommitted work (\`git status\`). A test moved with the code it
+tests, with the same assertions, is neither deleted nor weakened. ${NUMBERS}
+${HISTORY}
 The documents of "Done when" are written later: their absence is not a failure now.
 What does not block goes to "suggestions".`
 
@@ -132,6 +136,8 @@ ${JSON.stringify(assumptions, null, 2)}`, { schema: BUILD, label: `build:${round
   const verified = await agent(verifyPrompt(), { schema: VERIFY, label: `verify:${round}`, phase: 'Verify', model: 'sonnet' })
   if (!verified) { rounds.push({ round, build, checked }); stopWhy = 'the Verify agent failed'; break }
   rounds.push({ round, build, checked, verified })
+  // No new commit can undo a rewrite: stop at once.
+  if (verified.historyRewritten) { stopWhy = 'commits that existed before this run were rewritten'; break }
 
   const notMet = verified.items.filter(r => r.state === 'not met')
   const missing = ids.filter(id => !verified.items.some(r => r.id === id))
@@ -169,6 +175,7 @@ content, never by their numbers. Commit it.`, { schema: BUILD, label: `documents
   if (!docs || docs.questions.length) {
     return { result: 'stopped', why: docs ? 'the documents pass has questions' : 'the documents agent failed', plan, rounds, assumptions, docPasses, docs }
   }
+  assumptions.push(...docs.assumptions)
 
   const docCheck = await agent(checkPrompt(), { schema: CHECK, label: `check:documents:${pass}`, phase: 'Documents', model: 'sonnet' })
   const docVerify = await agent(`You are the Verify step for documents. Change nothing.${COMMON}
@@ -177,12 +184,16 @@ file:line in "code" and "-" in "test". "not met" only when a document is missing
 In "violations", only what would mislead a reader or break a rule: a record deleted that should have moved, a
 document that now contradicts another or the code, anything outside the scope. ${NUMBERS}
 Wording, style, or a name that "Done when" does not ask for and is missing from a list that is otherwise right,
-goes to "suggestions", never to "violations".`,
+goes to "suggestions", never to "violations".
+${HISTORY}`,
   { schema: VERIFY, label: `verify:documents:${pass}`, phase: 'Documents', model: 'sonnet' })
   docPasses.push({ pass, docs, docCheck, docVerify })
 
   if (!docCheck || !docVerify) {
     return { result: 'stopped', why: 'the check or the verify agent of the documents failed', plan, rounds, assumptions, docPasses }
+  }
+  if (docVerify.historyRewritten) {
+    return { result: 'stopped', why: 'the documents pass rewrote commits that existed before this run', plan, rounds, assumptions, docPasses }
   }
   // A failing check after a documents pass is not a documents finding: the code is not theirs to fix.
   if (docCheck.exitCode !== 0) {
