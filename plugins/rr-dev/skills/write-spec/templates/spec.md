@@ -34,7 +34,8 @@ never their numbers.
 
 | # | Question | Decided | Why |
 |---|---|---|---|
-| P1 | <question> | <the chosen option> | <one line> |
+| P1 | What about a screen detail this spec does not decide (focus, a loading or error state, a heading, a label, a refresh, going back)? | It follows the closest screen of the app that has it. With none, the builder chooses, lists it as an assumption, and QA checks it. | The owner answers what changes what a user can do, the data or a business rule, not every detail |
+| P2 | <question> | <the chosen option> | <one line> |
 
 ## Out of scope
 

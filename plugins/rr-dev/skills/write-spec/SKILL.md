@@ -40,8 +40,10 @@ of the project's documents:
 - Every text on screen, word for word.
 - Each screen in every state: loading, empty, an error, no connection, one item and many, a field half
   typed, focus and keyboard, tabs and filters, a search, a value missing, and coming back from another
-  screen. What a design draws is copied into the spec, and the design is named in "Read first". What no
-  design draws is decided by a rule, or it is an open question.
+  screen. What a design draws is copied into the spec, and the design is named in "Read first". Where a
+  design and the spec differ, the spec wins. What no design draws is decided by a rule, or follows the
+  closest screen of the app, as the template's first decision says. It is an open question only when it
+  changes what a user can do, the data, or a business rule.
 - What already exists and must not break, and what happens to existing data.
 - "Done when" lists the documents that would become false, and what each one gains.
 - "Notes for whoever builds it": the traps you found while reading.

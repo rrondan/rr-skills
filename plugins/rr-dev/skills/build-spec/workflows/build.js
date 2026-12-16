@@ -17,10 +17,11 @@ const A = args
 const qaMode = Boolean(A.qa && A.qa.failures && A.qa.failures.length)
 const check = `bash "${A.verifyScript}" "${A.checkDir}"${A.toolsDir ? ` "${A.toolsDir}"` : ''}`
 
-const COMMON = `
+// The Check step only runs a script and reads its log: it gets BASE, not the files to read first.
+const BASE = `
 Repository: ${A.repo}, branch ${A.branch}. Run every command from there. The work starts at commit ${A.base}.
-Spec, approved by the owner: ${A.spec}. It decides what is built. Never change it.
-Read first, before anything else: ${A.readFirst.join(', ')}.
+Spec, approved by the owner: ${A.spec}. It decides what is built. Never change it. Designs are a reference:
+where a design and the spec differ, the spec wins.
 Commits on this local branch only. No push, no pull request, nothing published, no new dependency, no other
 folder or branch. Never use git stash: other folders of the repository share it. Do not start the app: its
 window would open on the owner's desktop.
@@ -28,16 +29,21 @@ Never rewrite a commit that exists: no rebase, amend, reset, cherry-pick, filter
 rewrite. A mistake in a commit is fixed by a new commit.
 A file whose only change is its line endings is not a change: never commit it.`
 
-const QUESTIONS = `Stop with a question in "questions" only when the answer changes what a user sees or does, or a business
-rule, and neither the spec nor the repository decides it, or when a rule says to stop and ask. Never guess
-what a user sees: that is a question. When the repository already does the same thing one way, follow it
-and go on. Write in "assumptions", one line each, every choice you made that the spec does not decide: with
+const COMMON = `${BASE}
+Read first, before anything else: ${A.readFirst.join(', ')}.`
+
+const QUESTIONS = `Stop with a question in "questions" only when the answer changes what a user can do, the data, or a
+business rule, and neither the spec nor the repository decides it, or when a rule says to stop and ask.
+When the repository already does the same thing one way, follow it and go on. A screen detail the spec does
+not decide (focus, a loading or error state, a heading, a label, a refresh, going back) follows the closest
+screen of the app that has it; with none, choose, and QA will check it. Write in "assumptions", one line each, every choice you made that the spec does not decide: with
 the file:line you followed, or "no precedent" when the repository has none.`
 
 const SCREENS = `For each screen the spec touches, open every design of it that the spec or the repository has, and go
 through its states: loading, empty, an error, no connection, one item and many, a field half typed, focus and
 keyboard, tabs and filters, a search, a value missing, and coming back from another screen. A state that no
-design draws and neither the spec nor the repository decides, and that changes what a user sees, is a question.`
+design draws and the spec does not decide follows the closest screen of the app, as above. It is a question
+only when it changes what a user can do, the data, or a business rule.`
 
 const BUILD_RULES = `
 For each task: the test first, run it and see it fail for the reason the task gives, then the smallest code
@@ -77,7 +83,7 @@ spec itself, it goes to "suggestions": a commit is never rewritten to remove it.
 const qaList = qaMode ? JSON.stringify(A.qa.failures, null, 2) : ''
 const ids = qaMode ? A.qa.failures.map(f => f.case) : A.requirements
 
-const checkPrompt = () => `You are the Check step. Change nothing, fix nothing, interpret nothing.${COMMON}
+const checkPrompt = () => `You are the Check step. Change nothing, fix nothing, interpret nothing.${BASE}
 Run exactly this with the Bash tool, with a timeout of 600000 ms:
 ${check}
 Then read ${A.checkDir}/local-run.log. Return the exit code of the script, each command with its exit code, and

@@ -13,9 +13,10 @@ Arguments: `$ARGUMENTS`. The first one is the spec, such as `docs/specs/<feature
 
 Three rules hold from start to end:
 
-- **The approved spec is the authority.** Nobody changes it here. A gap that changes what a user sees or
-  does, or a business rule, stops the build and goes back to the owner, through
-  `/rr-dev:write-spec <feature>`. Any other choice follows the repository and is listed as an assumption.
+- **The approved spec is the authority.** Nobody changes it here. A gap that changes what a user can do,
+  the data, or a business rule, stops the build and goes back to the owner, through
+  `/rr-dev:write-spec <feature>`. Any other choice follows the repository and is listed as an assumption: a screen detail follows
+  the closest screen of the app, and QA checks it.
 - **Local commits only.** No push, no pull request, nothing published. The owner approved the spec,
   not its publication.
 - **You never judge your own work.** The agent that verifies is not the one that builds, and it is not
@@ -31,9 +32,10 @@ Stop and say why at the first one that fails:
    default branch.
 3. `git diff --ignore-cr-at-eol HEAD` is empty: no uncommitted changes. Never stash or discard them.
 4. With `--qa`: read `<run directory>/review.tsv` and `report.md`. Take the cases that the runner
-   reported as `fail` and the review `confirmed`. With none, there is nothing to fix. If the spec has a
-   commit newer than that `report.md`, stop: `--qa` builds only the failures, so the new requirements
-   need a build without `--qa` first.
+   reported as `fail` and the review `confirmed`. With none, there is nothing to fix. If
+   `git log <commit>..HEAD -- <spec>` shows a commit, with `<commit>` from the `commit=` line of
+   `<run directory>/facts`, stop: `--qa` builds only the failures, so the new requirements need a build
+   without `--qa`, and then a new `qa-feature` run, which replaces this one.
 
 The base is `git merge-base HEAD origin/<default branch>`.
 
