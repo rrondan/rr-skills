@@ -1,7 +1,38 @@
 # rr-skills
 
 A personal marketplace of [Claude Code](https://code.claude.com/docs) skills. It has one plugin,
-`rr-dev`, with three skills.
+`rr-dev`, with five skills. Together they take a feature from its spec to the merge:
+
+```text
+write-spec → (you approve) → build-spec → qa-feature → (you say yes) → push and PR → audit-pr → (you merge)
+                                  ↑            │
+                                  └── --qa ────┘  a failure against the spec
+                 write-spec  ←─────────────────┘  a gap in the spec, after you decide
+```
+
+## `/rr-dev:write-spec <feature>`
+
+Writes `docs/specs/<feature>.md` from the project's rules and code, asks you what the rules leave open,
+has the draft reviewed cold by a separate agent, and commits it on a new branch once you approve it.
+
+- **The repository is right.** A requirement the code shows to be impossible is not written.
+- **Requirements cite the project's rules.** Tests and commits name those rules, never the spec's numbers.
+- **It amends too.** When testing finds a gap, it adds to the approved spec and records why, without
+  deleting anything.
+
+## `/rr-dev:build-spec <spec> [--qa <run>]`
+
+Builds an approved spec on its branch with a workflow of agents: plan,
+build with the test first, run the checks, verify each requirement, and repeat with only what failed, up
+to three rounds. Then it writes the documents the spec names.
+
+- **Local commits only.** No push and no pull request.
+- **The verifier is not the builder**, and it is not told what the builder did.
+- **It stops instead of guessing**: a question, two rounds failing for the same reason, or a failing
+  check before it starts.
+- `--qa` fixes only the failures a `qa-feature` run confirmed.
+
+Needs the Workflow tool ("Dynamic workflows" in `/config`).
 
 ## `/rr-dev:audit-pr <PR number>`
 
@@ -48,7 +79,9 @@ fails, with a screenshot or a file for each one.
 - **The rules decide, not the code.** Each case names the rule it comes from, with exact results.
 - **A separate agent runs them.** It is told not to read the code, and a script refuses the report if
   a case changed, has no result or has no evidence.
-- **It only reports.** It fixes nothing, publishes nothing and does not block a merge.
+- **It only reports.** It fixes nothing and does not block a merge. It says who takes each failure.
+- **It publishes at the end, after a yes.** With a spec on the branch and nothing left to fix, it offers
+  to push and open the pull request.
 
 The project needs its own skill to drive the app on throwaway data, `.claude/skills/verify/SKILL.md`.
 Without it, this one stops.
