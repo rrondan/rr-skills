@@ -60,13 +60,16 @@ write access from setting it by hand.
 
 Reads the verdict of the last commit of your own pull request and works through it: checks that each
 finding is real, shows you a plan, fixes what you choose with a test first and one commit per finding,
-runs the verification commands, and answers in the pull request.
+runs the verification commands, reviews its own fixes, and answers in the pull request.
 
 - **It asks twice:** before changing files and before publishing anything.
 - **It does not stretch a pull request that passed.** With nothing blocking, it recommends merging first
-  and fixing the suggestions later.
-- **It never approves itself.** The push leaves the pull request without an audit until you run
-  `audit-pr` again.
+  and leaving the suggestions for the next change that touches those files.
+- **It reviews its fixes before publishing.** The audit's two reviewers read only the new commits, cold,
+  A blocking mistake of its own fix is fixed then, in private, two reviews at most; one that needs a
+  decision or goes beyond the plan comes back to you first. It saves an audit round.
+- **It never approves itself.** That review is not the audit: the push leaves the pull request without
+  one until you run `audit-pr` again.
 - `--new-branch` puts the fixes on a new branch from the default branch, for a pull request that is
   closed or will not be merged.
 
