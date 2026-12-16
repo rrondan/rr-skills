@@ -83,7 +83,10 @@ Read the spec's requirement numbers and its "Read first" list. Note the commit a
 It plans, builds with tests first, runs the checks, verifies each requirement and repeats with only what
 failed, up to `maxRounds`. It stops early when two rounds fail for the same reason, or when an agent has a
 question. Without `--qa`, when the plan has questions, a second agent looks for every other one before it stops, so the
-owner answers them all at once. Then it writes the documents of "Done when", checks them, and fixes once what that check finds.
+owner answers them all at once. When the plan has no tasks, it builds nothing: it runs the checks and the
+verify once, and goes on only if the branch meets the spec. Then it writes the documents of "Done when",
+checks them, and fixes once what that check finds. Each run is judged on what it added: the spec's numbers
+in lines from before the run are suggestions.
 
 ## 4. Check the result yourself
 
