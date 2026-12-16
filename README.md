@@ -31,6 +31,8 @@ to three rounds. Then it writes the documents the spec names, checks them, and f
 - **It stops instead of guessing**: a question, two rounds failing for the same reason, or a failing
   check before it starts. It asks only about what a user would see or a business rule; where the
   repository already does the same thing one way, it follows it and lists that as an assumption.
+- **It never rewrites history.** Its agents fix a mistake with a new commit and leave the working tree
+  clean, and the skill checks afterwards that no earlier commit changed.
 - `--qa` fixes only the failures a `qa-feature` run confirmed.
 
 Needs the Workflow tool ("Dynamic workflows" in `/config`).
@@ -66,7 +68,7 @@ runs the verification commands, reviews its own fixes, and answers in the pull r
 - **It asks twice:** before changing files and before publishing anything.
 - **It does not stretch a pull request that passed.** With nothing blocking, it recommends merging first
   and leaving the suggestions for the next change that touches those files.
-- **It reviews its fixes before publishing.** The audit's two reviewers read only the new commits, cold,
+- **It reviews its fixes before publishing.** The audit's two reviewers read only the new commits, cold.
   A blocking mistake of its own fix is fixed then, in private, two reviews at most; one that needs a
   decision or goes beyond the plan comes back to you first. It saves an audit round.
 - **It never approves itself.** That review is not the audit: the push leaves the pull request without
