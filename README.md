@@ -24,7 +24,7 @@ has the draft reviewed cold by a separate agent, and commits it on a new branch 
 
 Builds an approved spec on its branch with a workflow of agents: plan,
 build with the test first, run the checks, verify each requirement, and repeat with only what failed, up
-to three rounds. Then it writes the documents the spec names.
+to three rounds. Then it writes the documents the spec names, checks them, and fixes once what that check finds.
 
 - **Local commits only.** No push and no pull request.
 - **The verifier is not the builder**, and it is not told what the builder did.
