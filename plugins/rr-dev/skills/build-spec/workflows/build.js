@@ -37,7 +37,7 @@ the file:line you followed, or "no precedent" when the repository has none.`
 const SCREENS = `For each screen the spec touches, open every design of it that the spec or the repository has, and go
 through its states: loading, empty, an error, no connection, one item and many, a field half typed, focus and
 keyboard, tabs and filters, a search, a value missing, and coming back from another screen. A state that no
-design draws and the spec does not decide, and that changes what a user sees, is a question.`
+design draws and neither the spec nor the repository decides, and that changes what a user sees, is a question.`
 
 const BUILD_RULES = `
 For each task: the test first, run it and see it fail for the reason the task gives, then the smallest code

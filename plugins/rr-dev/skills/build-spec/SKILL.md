@@ -80,7 +80,7 @@ Read the spec's requirement numbers and its "Read first" list. Note the commit a
 
 It plans, builds with tests first, runs the checks, verifies each requirement and repeats with only what
 failed, up to `maxRounds`. It stops early when two rounds fail for the same reason, or when an agent has a
-question. When the plan has questions, a second agent looks for every other one before it stops, so the
+question. Without `--qa`, when the plan has questions, a second agent looks for every other one before it stops, so the
 owner answers them all at once. Then it writes the documents of "Done when", checks them, and fixes once what that check finds.
 
 ## 4. Check the result yourself
