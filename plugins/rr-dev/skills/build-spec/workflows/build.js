@@ -136,20 +136,38 @@ ${failures
 if (!passed) return { result: 'stopped', why: stopWhy, plan, rounds }
 
 phase('Documents')
-const docs = await agent(`You are the last Build pass: documents only.${COMMON}${BUILD_RULES}
-${qaMode
-  ? 'Fix only the documents that the fixes of this run made false, if any. If none, commit nothing.'
-  : 'Write everything "Done when" of the spec asks of the documents, and nothing else, in the style of each document.'}
+// Two passes at most: the documents, then one fix of what their check found.
+const docPasses = []
+let docFindings = null
+for (let pass = 1; pass <= 2; pass++) {
+  const docs = await agent(`You are the last Build pass: documents only.${COMMON}${BUILD_RULES}
+${docFindings
+  ? `Fix only these findings of the check of the documents, and commit the fix:\n${JSON.stringify(docFindings, null, 2)}`
+  : qaMode
+    ? 'Fix only the documents that the fixes of this run made false, if any. If none, commit nothing.'
+    : 'Write everything "Done when" of the spec asks of the documents, and nothing else, in the style of each document.'}
 Today is ${A.today}. Follow the repository's rules about closing records. The owner's decisions are written by their
-content, never by their numbers. Commit it.`, { schema: BUILD, label: 'documents', phase: 'Documents' })
-if (!docs || docs.questions.length) return { result: 'stopped', why: docs ? 'the documents pass has questions' : 'the documents agent failed', plan, rounds, docs }
+content, never by their numbers. Commit it.`, { schema: BUILD, label: `documents:${pass}`, phase: 'Documents' })
+  if (!docs || docs.questions.length) {
+    return { result: 'stopped', why: docs ? 'the documents pass has questions' : 'the documents agent failed', plan, rounds, docPasses, docs }
+  }
 
-const docCheck = await agent(checkPrompt(), { schema: CHECK, label: 'check:documents', phase: 'Documents', model: 'sonnet' })
-const docVerify = await agent(`You are the Verify step for documents. Change nothing.${COMMON}
+  const docCheck = await agent(checkPrompt(), { schema: CHECK, label: `check:documents:${pass}`, phase: 'Documents', model: 'sonnet' })
+  const docVerify = await agent(`You are the Verify step for documents. Change nothing.${COMMON}
 Check the documents changed since ${A.base} against "Done when" of the spec: one entry per document it names, with
-file:line in "code" and "-" in "test". In "violations": a record deleted that should have moved, a document that now
-contradicts another or the code, anything outside the scope. ${NUMBERS}`, { schema: VERIFY, label: 'verify:documents', phase: 'Documents', model: 'sonnet' })
+file:line in "code" and "-" in "test". "not met" only when a document is missing or says something false.
+In "violations", only what would mislead a reader or break a rule: a record deleted that should have moved, a
+document that now contradicts another or the code, anything outside the scope. ${NUMBERS}
+Wording, style, or a name missing from a list that is otherwise right goes to "suggestions", never to "violations".`,
+  { schema: VERIFY, label: `verify:documents:${pass}`, phase: 'Documents', model: 'sonnet' })
+  docPasses.push({ pass, docs, docCheck, docVerify })
 
-const docsFailed = !docCheck || !docVerify || docCheck.exitCode !== 0
-  || docVerify.items.some(r => r.state === 'not met') || docVerify.violations.length > 0
-return { result: docsFailed ? 'documents need a fix' : 'passed', plan, rounds, docs, docCheck, docVerify }
+  if (!docCheck || !docVerify) break
+  const notMet = docVerify.items.filter(r => r.state === 'not met')
+  if (docCheck.exitCode === 0 && !notMet.length && !docVerify.violations.length) {
+    return { result: 'passed', plan, rounds, docPasses }
+  }
+  docFindings = { check: docCheck.exitCode === 0 ? [] : docCheck.failures, notMet, violations: docVerify.violations }
+  log(`Documents pass ${pass}: check exit ${docCheck.exitCode}, ${notMet.length} not met, ${docVerify.violations.length} violations`)
+}
+return { result: 'documents need a fix', plan, rounds, docPasses }

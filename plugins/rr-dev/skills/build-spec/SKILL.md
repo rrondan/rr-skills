@@ -76,7 +76,7 @@ Read the spec's requirement numbers and its "Read first" list. Call the Workflow
 
 It plans, builds with tests first, runs the checks, verifies each requirement and repeats with only what
 failed, up to `maxRounds`. It stops early when two rounds fail for the same reason, or when an agent has a
-question. Then it writes the documents of "Done when".
+question. Then it writes the documents of "Done when", checks them, and fixes once what that check finds.
 
 ## 4. Check the result yourself
 
@@ -99,5 +99,7 @@ Tell the user, in their language and in a few lines: the result, and the next st
 - **Stopped with a question**: show it with its options. If the spec does not decide it,
   `/rr-dev:write-spec <feature>` amends it, and then this skill runs again.
 - **Stopped after the rounds**: show what keeps failing. The user decides.
+- **Documents need a fix**: the code passed, and the documents still fail after their fix pass. Show what
+  is wrong. The fix needs no new build: after the user's yes, fix it in its own commit and run the checks again.
 
 Do not push and do not open a pull request.
