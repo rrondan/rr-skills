@@ -15,7 +15,8 @@ Three rules hold from start to end:
 - **The rules decide what is right, not the code.** An expected result comes from a written rule. If
   you had to read the code to know it, it is not a case: it is a question for the user.
 - **Nobody changes a case to make it pass.** The cases are fixed before the app opens.
-- **You report, you do not fix.** No change to the code. Nothing is published without a yes, and only at the end.
+- **You report, you do not fix.** No change to the code; the only commit is the approved cases. Nothing is
+  published without a yes, and only at the end.
 
 ## 1. Find the driver
 
@@ -46,7 +47,29 @@ Show the cases to the user as a table. **Stop and wait for a yes.** Say also tha
 on this machine and must not be touched during the run. A file that is committed and has not changed
 was already approved; then only ask to open the app.
 
-## 3. Start the run
+After the yes, commit the file alone if it is new or changed, with the commit style of the repository:
+a `build-spec --qa` that follows needs a clean checkout. On the default branch do not commit; say so.
+
+## 3. Compare with the designs
+
+Only when the feature's screens have designs. A difference found after the run costs the whole run
+again, so look for them first.
+
+Start the app as the driver skill says, with its data in a folder of your scratchpad. Open each screen in
+each layout and state that has a design, and put its screenshot next to the design. Compare where each
+thing is and how it looks, not only the texts. Leave out what the spec decides, its "Differences from the
+designs" and the lines of `docs/specs/<feature>.screens.md`. Then stop the app.
+
+Show the user what is left in one table: the screen, what the design draws, what the app does, and
+whether you would change the app or the design. **Wait for the answer.** If the app changes, stop here:
+`/rr-dev:write-spec <feature>` records the decisions, those about a design too, `/rr-dev:build-spec`
+builds them, and this skill runs after it. Without a spec, it is its own change. If only designs change,
+go on, and list them in "Designs", at the end. If you cannot open a design, say which one was not
+compared, and go on.
+
+Skip this step only if it was done before and no screen changed since.
+
+## 4. Start the run
 
 With the Bash tool, from inside the repository:
 
@@ -57,11 +80,11 @@ bash "${CLAUDE_SKILL_DIR}/scripts/qa-run.sh" start [--approved] docs/qa/<feature
 Pass `--approved` only after the user's yes in this conversation. It prints `dir=`, with a copy of
 the cases and the commit under test.
 
-Start the app as the driver skill says, in the background, with its data inside `<dir>/app`. Wait
+Start the app again as the driver skill says, in the background, with new data inside `<dir>/app`. Wait
 until it answers. Do what the driver skill calls the start, such as signing in, only if the cases
 ask for it.
 
-## 4. Run the cases
+## 5. Run the cases
 
 Start the agent `rr-dev:qa-runner` with the Agent tool and wait for it. Give it only `dir`, the path
 of the driver skill and where the app is listening. Do not tell it what you expect to fail, what
@@ -69,7 +92,7 @@ changed, or how the code works.
 
 If it stops halfway, report the rest as not run. Do not complete its results yourself.
 
-## 5. Check the results
+## 6. Check the results
 
 Read `<dir>/results.tsv`, and write one line per case in `<dir>/review.tsv`, with tabs:
 `<case>`, `<verdict>`, `<note>`.
@@ -92,7 +115,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/qa-run.sh" finish "<dir>"
 It refuses if the cases or the commit changed, or if a case has no result or no evidence. Fix the
 cause it names; never write the report by hand.
 
-## 6. Report
+## 7. Report
 
 Show the summary of `<dir>/report.md` in the user's language. For each failure: what was done, what
 happened, what the rule says, and the evidence. Look for its cause in the code now, and give it as
@@ -101,22 +124,28 @@ happened, what the rule says, and the evidence. Look for its cause in the code n
 List apart what the runner noticed and no case asks about. Those are observations, not failures: check
 them against the rules, and let the user decide.
 
+For each failure say two things more, or that you do not know them:
+
+- **Whom it affects.** A driver may turn on something a person does not have, such as the accessibility
+  tree of a screen reader. Repeat a failure of the focus or the keyboard without it, if the project lets
+  you. If it goes away, it affects only who uses that.
+- **Since when.** Say that it was there before only after repeating it on the earlier commit, and seeing
+  there that each step took effect: a save that was never sent proves nothing.
+
 Do not fix anything. Sort each confirmed failure and each observation, and say who takes it:
 
 | What it is | Who takes it |
 |---|---|
 | The app does not do what the spec or a rule says | With a spec: `/rr-dev:build-spec docs/specs/<feature>.md --qa <dir>`. Without one: its own change, with a test |
 | The spec or the rules do not say, or say it two ways | The user decides; then `/rr-dev:write-spec <feature>` amends the spec |
-| It was there before this feature, or is outside its scope | A record in the project's list of debt, if the user agrees |
+| It was there before this feature, proven as above, or is outside its scope | A record in the project's list of debt, if the user agrees |
 
 After a fix, the cases are run again.
 
-If the cases are new, offer to commit `docs/qa/<feature>.md`.
-
 **Designs.** Only when the feature's screens have designs. Once nothing confirmed is left to fix, list
-the designs to update and what each one gains, from the spec's "Differences from the designs" and the
-lines of `docs/specs/<feature>.screens.md`. List only what still holds: leave out a line that the spec,
-or a later line of that file, decides otherwise. This skill does not change them: whoever keeps the designs
+the designs to update and what each one gains, from what the user chose in step 3, the spec's
+"Differences from the designs" and the lines of `docs/specs/<feature>.screens.md`. List only what still
+holds: leave out a line that the spec, or a later line of that file, decides otherwise. This skill does not change them: whoever keeps the designs
 updates them, and the owner approves them. Ask the user whether that is done, or whether the owner
 leaves it for later, with the reason recorded where the project tracks its designs.
 

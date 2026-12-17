@@ -75,8 +75,10 @@ Give each one only this: the value of `dir`, the values of `rules`, `stack` and
 `rules_changed_by_pr`, and the instruction to follow its own method. Do not summarize the pull
 request or pass on what it claims about itself.
 
-If a reviewer fails, or says it left files unread, review that part yourself or declare it under
-Limits. Never drop it in silence.
+If a reviewer fails, or says it left files unread, that part is still to be read. **Code, migrations and
+configuration that neither reviewer read are read before deciding**: by you, or by the same reviewer
+started again for those files only. Publish nothing until then. Documents, tests, generated files and
+images may stay unread, declared under Limits. Never drop anything in silence.
 
 With `rules=project`, a reviewer that does not say it read `rules.md` worked without part of the rules.
 Read `<dir>/rules.md` yourself and check the change against all of it, the included documents too, or

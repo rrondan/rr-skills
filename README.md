@@ -66,7 +66,8 @@ last commit, even by its own author.
 - **Two read-only reviewers and a tech lead** that verifies each blocking claim before it counts.
 - **It does not repeat itself.** A suggestion you already answered stays out unless its code changed. An
   answer never closes a blocking finding.
-- **Honest limits.** The verdict says what was not read, not run and not verified.
+- **Honest limits.** The verdict says what was not read, not run and not verified. Code that nobody read
+  stops the verdict until somebody reads it.
 
 `--dry-run` prints the verdict instead of publishing it.
 
@@ -82,6 +83,8 @@ runs the verification commands, reviews its own fixes, and answers in the pull r
 - **It asks twice:** before changing files and before publishing anything.
 - **It does not stretch a pull request that passed.** With nothing blocking, it recommends merging first
   and leaving the suggestions for the next change that touches those files.
+- **What waits is written down.** The suggestions left for later go to the place where the project keeps
+  its debt, or you get the entry ready for the next branch.
 - **It reviews its fixes before publishing.** The audit's two reviewers read only the new commits, cold.
   A blocking mistake of its own fix is fixed then, in private, two reviews at most; one that needs a
   decision or goes beyond the plan comes back to you first. It saves an audit round.
@@ -97,9 +100,12 @@ Tests a feature in the real app, against the business rules of the project. It w
 fails, with a screenshot or a file for each one.
 
 - **The rules decide, not the code.** Each case names the rule it comes from, with exact results.
+- **The designs come first.** Before the run it compares the app with the designs of the screens, and you
+  decide whether the app or the design changes.
 - **A separate agent runs them.** It is told not to read the code, and a script refuses the report if
   a case changed, has no result or has no evidence.
-- **It only reports.** It fixes nothing and does not block a merge. It says who takes each failure.
+- **It only reports.** It fixes nothing and does not block a merge. It says whom each failure affects,
+  since when, and who takes it.
 - **It publishes at the end, after a yes.** With a spec on the branch and nothing left to fix, it offers
   to push and open the pull request.
 
