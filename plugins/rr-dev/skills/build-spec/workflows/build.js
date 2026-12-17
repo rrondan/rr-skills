@@ -112,7 +112,9 @@ Also check that every requirement of the spec that was met before is still met; 
 and of the test. A test that would still pass with the feature removed proves nothing: that is "not met". "needs
 the app" only when the spec says the requirement is checked in the app, and everything else of it is met.`}
 In "violations": anything outside the scope of the spec, any test weakened or deleted, any broken rule of
-CLAUDE.md or of the files to read first, and uncommitted work (\`git status\`). A test moved with the code it
+CLAUDE.md or of the files to read first, and uncommitted work: what \`git diff --ignore-cr-at-eol HEAD\`
+shows, and the untracked files of \`git status\`. A file that \`git status\` lists as modified and that diff
+does not show only changed its line endings: that is not work. A test moved with the code it
 tests, with the same assertions, is neither deleted nor weakened. ${SPEC_RECORDS} ${NUMBERS}
 ${HISTORY}
 The documents of "Done when" are written later: their absence is not a failure now.
