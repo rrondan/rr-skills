@@ -53,10 +53,9 @@ recommendation, so the user can add them. Ask the open questions here.
 
 **With no blocking finding, and without `--new-branch`, recommend changing nothing.** Say first that the
 audit does not stop the merge, and that any new commit needs another audit and can bring a new problem.
-The suggestions that hold wait for the merge: recorded where the repository keeps its debt, they are
-taken by the next change that touches those files, or by a pull request with `--new-branch` when they
-fix code. Do not recommend a pull request only to answer suggestions about documents: each new text
-brings new suggestions. If one should not wait, say why. The user decides.
+The suggestions that hold wait for the merge: recorded as step 7 says, they are taken by the next change
+that touches those files, or by a pull request with `--new-branch` when they fix code. Do not recommend
+a pull request only to answer suggestions about documents: each new text brings new suggestions. If one should not wait, say why. The user decides.
 
 **Stop and wait for the answer.** Change no file before it.
 
@@ -72,6 +71,10 @@ With `--new-branch`, first create the branch from the `start` commit. Then, for 
 2. Make the smallest change that fixes the cause. Never weaken a test, a rule or a fixture to get a
    green result.
 3. Commit it alone, with the commit style of the repository. Add files by name, never all of them.
+
+Last, in a commit of its own, add the suggestions that hold and were left out to the place where the
+repository keeps its debt, with the pull request and the number of each one. Its rules or its status
+document say where. With no such place, the answer of step 7 is the record.
 
 Do not rewrite commits that are already published, and do not fix anything outside the plan. Say
 what else you saw at the end.
@@ -147,6 +150,10 @@ Verification on `<last commit>`: <the commands and their exit codes, or leave th
 
 Every finding of the verdict gets one row, including the ones left out. Number the suggestions in
 the order of the verdict.
+
+**With no fixes, the suggestions that wait are not recorded yet**, and a commit here would cost another
+audit. Give the user the entry for the repository's debt, ready to paste, and say that the first commit
+of the next branch adds it.
 
 If there were fixes, end by telling the user to run `/rr-dev:audit-pr` on the pull request that has them,
 once its CI finishes. If there were none, say that the audit still counts.
