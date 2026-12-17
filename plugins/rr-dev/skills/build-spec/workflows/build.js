@@ -222,7 +222,7 @@ ${docFindings
   ? `Fix only these findings of the check of the documents, and commit the fix:\n${JSON.stringify(docFindings, null, 2)}`
   : qaMode
     ? 'Fix only the documents that the fixes of this run made false, if any. If none, commit nothing.'
-    : 'Write everything "Done when" of the spec asks of the documents, and nothing else, in the style of each document.'}
+    : 'Write everything "Done when" of the spec asks of the documents, and nothing else, in the style of each document. An earlier run may have written part of it: write only what is not there yet, and leave what a document already says.'}
 Today is ${A.today}. Follow the repository's rules about closing records. The owner's decisions are written by their
 content, never by their numbers. Commit it.`, { schema: BUILD, label: `documents:${pass}`, phase: 'Documents' })
   if (!docs || docs.questions.length) {
