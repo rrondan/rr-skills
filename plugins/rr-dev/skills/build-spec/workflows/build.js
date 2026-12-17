@@ -146,6 +146,9 @@ Return only questions that are not in the list above. An empty list is right whe
   const questions = [...plan.questions, ...(sweep ? sweep.questions : [])]
   return { result: 'stopped', why: sweep ? 'the plan has questions' : 'the plan has questions; the sweep agent failed', plan, sweep, questions }
 }
+// A failure the app confirmed is never passed without a fix.
+if (!plan.tasks.length && qaMode) return { result: 'stopped', why: 'the plan has no tasks for the QA failures', plan }
+
 const rounds = []
 let failures = null
 let passed = false
