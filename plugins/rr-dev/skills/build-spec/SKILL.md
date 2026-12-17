@@ -85,8 +85,8 @@ failed, up to `maxRounds`. It stops early when two rounds fail for the same reas
 question. Without `--qa`, when the plan has questions, a second agent looks for every other one before it stops, so the
 owner answers them all at once. When the plan has no tasks, it builds nothing: it runs the checks and the
 verify once, and goes on only if the branch meets the spec. Then it writes the documents of "Done when",
-checks them, and fixes once what that check finds. Each run is judged on what it added: the spec's numbers
-in lines from before the run are suggestions.
+checks them, and fixes once what that check finds. The spec's numbers are violations in code and tests; in a document
+added before the run, such as an accepted record, they are suggestions.
 
 ## 4. Check the result yourself
 
@@ -101,7 +101,9 @@ Whatever the workflow says:
 3. Check that no commit was rewritten: the commit that was `HEAD` before the workflow must still be an
    ancestor of `HEAD` (`git merge-base --is-ancestor <it> HEAD`). If it is not, say so first.
 4. Read the diff since the base. Look for a test deleted or weakened (`git diff --diff-filter=D <base>`
-   and the assertions that changed), work outside the spec, and the spec's numbers outside it.
+   and the assertions that changed), work outside the spec, and the spec's numbers outside it, split as
+   the workflow does: in code or a test since the base, and in documents this run added (`git diff <head>`).
+   One in a document from before the run is a suggestion.
 5. For a requirement marked `needs the app`, say which QA case will show it.
 
 ## 5. Report
