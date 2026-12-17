@@ -53,9 +53,10 @@ recommendation, so the user can add them. Ask the open questions here.
 
 **With no blocking finding, and without `--new-branch`, recommend changing nothing.** Say first that the
 audit does not stop the merge, and that any new commit needs another audit and can bring a new problem.
-The suggestions that hold wait for the merge: recorded as step 7 says, they are taken by the next change
-that touches those files, or by a pull request with `--new-branch` when they fix code. Do not recommend
-a pull request only to answer suggestions about documents: each new text brings new suggestions. If one should not wait, say why. The user decides.
+The suggestions that hold wait for the merge: recorded as steps 4 and 7 say, they are taken by the next
+change that touches those files, or by a pull request with `--new-branch` when they fix code. Do not
+recommend a pull request only to answer suggestions about documents: each new text brings new
+suggestions. If one should not wait, say why. The user decides.
 
 **Stop and wait for the answer.** Change no file before it.
 
