@@ -204,7 +204,8 @@ if (!plan.tasks.length) {
   else {
     const notMet = verified.items.filter(r => r.state === 'not met')
     const missing = ids.filter(id => !verified.items.some(r => r.id === id))
-    if (checked.exitCode === 0 && !notMet.length && !missing.length && !verified.violations.length) passed = true
+    if (missing.length) stopWhy = `Verify left out: ${missing.join(', ')}`
+    else if (checked.exitCode === 0 && !notMet.length && !verified.violations.length) passed = true
     else stopWhy = 'the plan has no tasks, but the branch does not meet the spec'
   }
 }

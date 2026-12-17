@@ -120,6 +120,9 @@ them in the report, and the screen ones in the app. After QA passes, the designs
   `/rr-dev:write-spec <feature>` amends it, and then this skill runs again.
 - **Stopped after the rounds**, or **the checks fail after the documents pass**: show what keeps failing.
   The user decides.
+- **The plan has no tasks**, but the checks or Verify find something: the plan saw nothing to build where
+  Verify sees a gap. Show both. The user decides whether the spec needs `/rr-dev:write-spec <feature>`,
+  or this skill runs again. With `--qa` and no tasks, show the failures with what the plan said of each.
 - **Documents need a fix**: the code passed its checks, and the documents still fail after their fix
   pass. Show what is wrong. The fix needs no new build: after the user's yes, fix it in its own commit,
   run the checks again, and say in the report that no separate agent reviewed that fix.
