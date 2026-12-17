@@ -81,11 +81,11 @@ this run were rewritten: set "historyRewritten" to true. Otherwise set it to fal
 // This run is judged from the commit before it; what came before it was written or judged earlier.
 const RUN = A.head || A.base
 
-const NUMBERS = `Look for the spec's numbers outside the spec. In the lines this run added, read with
-\`git diff -U0 ${RUN} -- . ":(exclude)docs/specs" | grep "^+"\`, each R or P number that refers to the spec is a
-violation. The same numbers in lines added before this run (\`git diff -U0 ${A.base} ${RUN} -- . ":(exclude)docs/specs"\`)
-and in the messages of \`git log ${A.base}.. -- . ":(exclude)docs/specs"\` go to "suggestions": this run never
-rewrites a commit, and does not edit what came before it to remove them.`
+const NUMBERS = `Look for the spec's numbers outside the spec: each R or P number that refers to the spec. One in code or a
+test is a violation wherever it came from, in the lines added since the base (\`git diff -U0 ${A.base} -- . ":(exclude)docs/specs" | grep "^+"\`).
+One in a document is a violation in the lines this run added (\`git diff -U0 ${RUN} -- . ":(exclude)docs/specs"\`), and goes
+to "suggestions" in a document added before this run, such as an accepted record: this run does not edit it. One in the
+messages of \`git log ${A.base}.. -- . ":(exclude)docs/specs"\` goes to "suggestions": a commit is never rewritten.`
 
 const SPEC_RECORDS = `${A.spec.replace(/\.md$/, '.screens.md')} is a record of the builds, not work outside the scope.
 Any change to the spec since ${RUN} (\`git diff ${RUN} -- "${A.spec}"\`) is a violation.`
