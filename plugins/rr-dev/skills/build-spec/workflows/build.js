@@ -83,7 +83,7 @@ const RUN = A.head || A.base
 
 const NUMBERS = `Look for the spec's numbers outside the spec: each R or P number that refers to the spec. One in code or a
 test is a violation wherever it came from, in the lines added since the base (\`git diff -U0 ${A.base} -- . ":(exclude)docs/specs" | grep "^+"\`).
-One in a document is a violation in the lines this run added (\`git diff -U0 ${RUN} -- . ":(exclude)docs/specs"\`), and goes
+One in a document is a violation in the lines this run added (\`git diff -U0 ${RUN} -- . ":(exclude)docs/specs" | grep "^+"\`), and goes
 to "suggestions" in a document added before this run, such as an accepted record: this run does not edit it. One in the
 messages of \`git log ${A.base}.. -- . ":(exclude)docs/specs"\` goes to "suggestions": a commit is never rewritten.`
 
@@ -156,8 +156,34 @@ let stopWhy = null
 let previous = []
 const assumptions = [...plan.assumptions]
 
-// With no tasks the branch may already meet the spec: no build, one check and verify, then the documents.
-for (let round = 1; plan.tasks.length && round <= A.maxRounds; round++) {
+const keysOf = (checked, notMet, verified) => [
+  ...(checked.exitCode === 0 ? [] : (checked.failures.length ? checked.failures : ['check failed'])),
+  ...notMet.map(r => r.id),
+  ...verified.violations.map(v => `${v.kind}:${v.where}`),
+]
+
+// With no tasks the branch may already meet the spec: no build, one check and verify. If it meets it, on to
+// the documents. If not, what the check and Verify found goes to the rounds, as the failures of a round 0.
+if (!plan.tasks.length) {
+  const checked = await agent(checkPrompt(), { schema: CHECK, label: 'check:0', phase: 'Check', model: 'sonnet' })
+  const verified = checked && await agent(verifyPrompt(), { schema: VERIFY, label: 'verify:0', phase: 'Verify', model: 'sonnet' })
+  rounds.push({ round: 0, checked, verified })
+  if (!checked || !verified) stopWhy = 'the plan has no tasks, and the check or verify agent failed'
+  else if (verified.historyRewritten) stopWhy = 'commits that existed before this run were rewritten'
+  else {
+    const notMet = verified.items.filter(r => r.state === 'not met')
+    const missing = ids.filter(id => !verified.items.some(r => r.id === id))
+    log(`Round 0: check exit ${checked.exitCode}, ${notMet.length} not met, ${verified.violations.length} violations`)
+    if (missing.length) stopWhy = `Verify left out: ${missing.join(', ')}`
+    else if (checked.exitCode === 0 && !notMet.length && !verified.violations.length) passed = true
+    else {
+      previous = keysOf(checked, notMet, verified)
+      failures = { check: checked.exitCode === 0 ? [] : checked.failures, notMet, violations: verified.violations }
+    }
+  }
+}
+
+for (let round = 1; !passed && !stopWhy && round <= A.maxRounds; round++) {
   const build = await agent(`You are the Build step, round ${round}.${COMMON}${BUILD_RULES}
 The documents of "Done when" are not written now: a later pass does it. In "redSeen" say, per task, the failure you saw before the code.
 ${failures
@@ -183,31 +209,12 @@ ${JSON.stringify(assumptions, null, 2)}`, { schema: BUILD, label: `build:${round
   if (missing.length) { stopWhy = `Verify left out: ${missing.join(', ')}`; break }
   if (checked.exitCode === 0 && !notMet.length && !verified.violations.length) { passed = true; break }
 
-  const keys = [
-    ...(checked.exitCode === 0 ? [] : (checked.failures.length ? checked.failures : ['check failed'])),
-    ...notMet.map(r => r.id),
-    ...verified.violations.map(v => `${v.kind}:${v.where}`),
-  ]
+  const keys = keysOf(checked, notMet, verified)
   const repeated = keys.filter(k => previous.includes(k))
   if (repeated.length) { stopWhy = `two rounds failed for the same reason: ${repeated.join('; ')}`; break }
   previous = keys
   failures = { check: checked.exitCode === 0 ? [] : checked.failures, notMet, violations: verified.violations }
   if (round === A.maxRounds) stopWhy = `${A.maxRounds} rounds ended without passing`
-}
-
-if (!plan.tasks.length) {
-  const checked = await agent(checkPrompt(), { schema: CHECK, label: 'check:0', phase: 'Check', model: 'sonnet' })
-  const verified = checked && await agent(verifyPrompt(), { schema: VERIFY, label: 'verify:0', phase: 'Verify', model: 'sonnet' })
-  rounds.push({ round: 0, checked, verified })
-  if (!checked || !verified) stopWhy = 'the plan has no tasks, and the check or verify agent failed'
-  else if (verified.historyRewritten) stopWhy = 'commits that existed before this run were rewritten'
-  else {
-    const notMet = verified.items.filter(r => r.state === 'not met')
-    const missing = ids.filter(id => !verified.items.some(r => r.id === id))
-    if (missing.length) stopWhy = `Verify left out: ${missing.join(', ')}`
-    else if (checked.exitCode === 0 && !notMet.length && !verified.violations.length) passed = true
-    else stopWhy = 'the plan has no tasks, but the branch does not meet the spec'
-  }
 }
 
 if (!passed) return { result: 'stopped', why: stopWhy, plan, rounds, assumptions }

@@ -83,8 +83,9 @@ Read the spec's requirement numbers and its "Read first" list. Note the commit a
 It plans, builds with tests first, runs the checks, verifies each requirement and repeats with only what
 failed, up to `maxRounds`. It stops early when two rounds fail for the same reason, or when an agent has a
 question. Without `--qa`, when the plan has questions, a second agent looks for every other one before it stops, so the
-owner answers them all at once. When the plan has no tasks, it builds nothing: it runs the checks and the
-verify once, and goes on only if the branch meets the spec. Then it writes the documents of "Done when",
+owner answers them all at once. When the plan has no tasks, it builds nothing at first: it runs the checks
+and the verify once. If the branch meets the spec it goes on; if not, the rounds fix what they found. With
+`--qa` and no tasks it stops, since a failure the app confirmed is never passed without a fix. Then it writes the documents of "Done when",
 checks them, and fixes once what that check finds. The spec's numbers are violations in code and tests; in a document
 added before the run, such as an accepted record, they are suggestions.
 
@@ -122,9 +123,9 @@ them in the report, and the screen ones in the app. After QA passes, the designs
   `/rr-dev:write-spec <feature>` amends it, and then this skill runs again.
 - **Stopped after the rounds**, or **the checks fail after the documents pass**: show what keeps failing.
   The user decides.
-- **The plan has no tasks**, but the checks or Verify find something: the plan saw nothing to build where
-  Verify sees a gap. Show both. The user decides whether the spec needs `/rr-dev:write-spec <feature>`,
-  or this skill runs again. With `--qa` and no tasks, show the failures with what the plan said of each.
+- **With `--qa`, the plan has no tasks**: it found no cause in the code for the failures. Show them. If
+  the code changed after the QA run, `/rr-dev:qa-feature <feature>` runs the cases again; otherwise the
+  user decides. To finish the documents of a `--qa` run that stopped there, run this skill without `--qa`.
 - **Documents need a fix**: the code passed its checks, and the documents still fail after their fix
   pass. Show what is wrong. The fix needs no new build: after the user's yes, fix it in its own commit,
   run the checks again, and say in the report that no separate agent reviewed that fix.
