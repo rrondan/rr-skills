@@ -83,7 +83,11 @@ Read the spec's requirement numbers and its "Read first" list. Note the commit a
 It plans, builds with tests first, runs the checks, verifies each requirement and repeats with only what
 failed, up to `maxRounds`. It stops early when two rounds fail for the same reason, or when an agent has a
 question. Without `--qa`, when the plan has questions, a second agent looks for every other one before it stops, so the
-owner answers them all at once. Then it writes the documents of "Done when", checks them, and fixes once what that check finds.
+owner answers them all at once. When the plan has no tasks, it builds nothing at first: it runs the checks
+and the verify once. If the branch meets the spec it goes on; if not, the rounds fix what they found. With
+`--qa` and no tasks it stops, since a failure the app confirmed is never passed without a fix. Then it writes the documents of "Done when",
+checks them, and fixes once what that check finds. The spec's numbers are violations in code and tests; in a document
+added before the run, such as an accepted record, they are suggestions.
 
 ## 4. Check the result yourself
 
@@ -98,7 +102,9 @@ Whatever the workflow says:
 3. Check that no commit was rewritten: the commit that was `HEAD` before the workflow must still be an
    ancestor of `HEAD` (`git merge-base --is-ancestor <it> HEAD`). If it is not, say so first.
 4. Read the diff since the base. Look for a test deleted or weakened (`git diff --diff-filter=D <base>`
-   and the assertions that changed), work outside the spec, and the spec's numbers outside it.
+   and the assertions that changed), work outside the spec, and the spec's numbers outside it, split as
+   the workflow does: in code or a test since the base, and in documents this run added (`git diff <head>`).
+   One in a document from before the run is a suggestion.
 5. For a requirement marked `needs the app`, say which QA case will show it.
 
 ## 5. Report
@@ -117,6 +123,9 @@ them in the report, and the screen ones in the app. After QA passes, the designs
   `/rr-dev:write-spec <feature>` amends it, and then this skill runs again.
 - **Stopped after the rounds**, or **the checks fail after the documents pass**: show what keeps failing.
   The user decides.
+- **With `--qa`, the plan has no tasks**: it found no cause in the code for the failures. Show them. If
+  the code changed after the QA run, `/rr-dev:qa-feature <feature>` runs the cases again; otherwise the
+  user decides. To finish the documents of a `--qa` run that stopped there, run this skill without `--qa`.
 - **Documents need a fix**: the code passed its checks, and the documents still fail after their fix
   pass. Show what is wrong. The fix needs no new build: after the user's yes, fix it in its own commit,
   run the checks again, and say in the report that no separate agent reviewed that fix.

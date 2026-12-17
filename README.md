@@ -42,7 +42,10 @@ to three rounds. Then it writes the documents the spec names, checks them, and f
   Without `--qa`, when the plan has questions, a second agent looks for the rest first, so you answer
   them all at once.
 - **It never rewrites history.** Its agents fix a mistake with a new commit and leave the working tree
-  clean, and the skill checks afterwards that no earlier commit changed.
+  clean, and the skill checks afterwards that no earlier commit changed. A run does not edit a
+  document that came before it, such as an accepted record, to remove the spec's numbers.
+- **Run it again to finish.** If the code already meets the spec, a new run checks and verifies it, and
+  writes the documents that are missing.
 - `--qa` fixes only the failures a `qa-feature` run confirmed. If the spec changed after that run, it
   asks for a build without `--qa` first, and then a new QA run.
 

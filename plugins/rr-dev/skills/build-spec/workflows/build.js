@@ -78,10 +78,17 @@ const VERIFY = obj({
 const HISTORY = `Run \`git merge-base --is-ancestor ${A.head || A.base} HEAD\`. If it fails, commits that existed before
 this run were rewritten: set "historyRewritten" to true. Otherwise set it to false.`
 
-const NUMBERS = `Look for the spec's numbers outside the spec. In the lines added since ${A.base}, read with
-\`git diff -U0 ${A.base} -- . ":(exclude)docs/specs" | grep "^+"\`, each R or P number that refers to the spec is a
-violation. In the messages of \`git log ${A.base}.. -- . ":(exclude)docs/specs"\`, which leaves out the commits of the
-spec itself, it goes to "suggestions": a commit is never rewritten to remove it.`
+// This run is judged from the commit before it; what came before it was written or judged earlier.
+const RUN = A.head || A.base
+
+const NUMBERS = `Look for the spec's numbers outside the spec: each R or P number that refers to the spec. One in code or a
+test is a violation wherever it came from, in the lines added since the base (\`git diff -U0 ${A.base} -- . ":(exclude)docs/specs" | grep "^+"\`).
+One in a document is a violation in the lines this run added (\`git diff -U0 ${RUN} -- . ":(exclude)docs/specs" | grep "^+"\`), and goes
+to "suggestions" in a document added before this run, such as an accepted record: this run does not edit it. One in the
+messages of \`git log ${A.base}.. -- . ":(exclude)docs/specs"\` goes to "suggestions": a commit is never rewritten.`
+
+const SPEC_RECORDS = `${A.spec.replace(/\.md$/, '.screens.md')} is a record of the builds, not work outside the scope.
+Any change to the spec since ${RUN} (\`git diff ${RUN} -- "${A.spec}"\`) is a violation.`
 
 const qaList = qaMode ? JSON.stringify(A.qa.failures, null, 2) : ''
 const ids = qaMode ? A.qa.failures.map(f => f.case) : A.requirements
@@ -106,9 +113,7 @@ and of the test. A test that would still pass with the feature removed proves no
 the app" only when the spec says the requirement is checked in the app, and everything else of it is met.`}
 In "violations": anything outside the scope of the spec, any test weakened or deleted, any broken rule of
 CLAUDE.md or of the files to read first, and uncommitted work (\`git status\`). A test moved with the code it
-tests, with the same assertions, is neither deleted nor weakened. ${A.spec.replace(/\.md$/, '.screens.md')} is a
-record of the builds, not work outside the scope. Any change to the spec since ${A.head || A.base}
-(\`git diff ${A.head || A.base} -- "${A.spec}"\`) is a violation. ${NUMBERS}
+tests, with the same assertions, is neither deleted nor weakened. ${SPEC_RECORDS} ${NUMBERS}
 ${HISTORY}
 The documents of "Done when" are written later: their absence is not a failure now.
 What does not block goes to "suggestions".`
@@ -141,7 +146,8 @@ Return only questions that are not in the list above. An empty list is right whe
   const questions = [...plan.questions, ...(sweep ? sweep.questions : [])]
   return { result: 'stopped', why: sweep ? 'the plan has questions' : 'the plan has questions; the sweep agent failed', plan, sweep, questions }
 }
-if (!plan.tasks.length) return { result: 'stopped', why: 'the plan has no tasks: the branch may already meet the spec', plan }
+// A failure the app confirmed is never passed without a fix.
+if (!plan.tasks.length && qaMode) return { result: 'stopped', why: 'the plan has no tasks for the QA failures', plan }
 
 const rounds = []
 let failures = null
@@ -150,7 +156,34 @@ let stopWhy = null
 let previous = []
 const assumptions = [...plan.assumptions]
 
-for (let round = 1; round <= A.maxRounds; round++) {
+const keysOf = (checked, notMet, verified) => [
+  ...(checked.exitCode === 0 ? [] : (checked.failures.length ? checked.failures : ['check failed'])),
+  ...notMet.map(r => r.id),
+  ...verified.violations.map(v => `${v.kind}:${v.where}`),
+]
+
+// With no tasks the branch may already meet the spec: no build, one check and verify. If it meets it, on to
+// the documents. If not, what the check and Verify found goes to the rounds, as the failures of a round 0.
+if (!plan.tasks.length) {
+  const checked = await agent(checkPrompt(), { schema: CHECK, label: 'check:0', phase: 'Check', model: 'sonnet' })
+  const verified = checked && await agent(verifyPrompt(), { schema: VERIFY, label: 'verify:0', phase: 'Verify', model: 'sonnet' })
+  rounds.push({ round: 0, checked, verified })
+  if (!checked || !verified) stopWhy = 'the plan has no tasks, and the check or verify agent failed'
+  else if (verified.historyRewritten) stopWhy = 'commits that existed before this run were rewritten'
+  else {
+    const notMet = verified.items.filter(r => r.state === 'not met')
+    const missing = ids.filter(id => !verified.items.some(r => r.id === id))
+    log(`Round 0: check exit ${checked.exitCode}, ${notMet.length} not met, ${verified.violations.length} violations`)
+    if (missing.length) stopWhy = `Verify left out: ${missing.join(', ')}`
+    else if (checked.exitCode === 0 && !notMet.length && !verified.violations.length) passed = true
+    else {
+      previous = keysOf(checked, notMet, verified)
+      failures = { check: checked.exitCode === 0 ? [] : checked.failures, notMet, violations: verified.violations }
+    }
+  }
+}
+
+for (let round = 1; !passed && !stopWhy && round <= A.maxRounds; round++) {
   const build = await agent(`You are the Build step, round ${round}.${COMMON}${BUILD_RULES}
 The documents of "Done when" are not written now: a later pass does it. In "redSeen" say, per task, the failure you saw before the code.
 ${failures
@@ -176,11 +209,7 @@ ${JSON.stringify(assumptions, null, 2)}`, { schema: BUILD, label: `build:${round
   if (missing.length) { stopWhy = `Verify left out: ${missing.join(', ')}`; break }
   if (checked.exitCode === 0 && !notMet.length && !verified.violations.length) { passed = true; break }
 
-  const keys = [
-    ...(checked.exitCode === 0 ? [] : (checked.failures.length ? checked.failures : ['check failed'])),
-    ...notMet.map(r => r.id),
-    ...verified.violations.map(v => `${v.kind}:${v.where}`),
-  ]
+  const keys = keysOf(checked, notMet, verified)
   const repeated = keys.filter(k => previous.includes(k))
   if (repeated.length) { stopWhy = `two rounds failed for the same reason: ${repeated.join('; ')}`; break }
   previous = keys
@@ -200,7 +229,7 @@ ${docFindings
   ? `Fix only these findings of the check of the documents, and commit the fix:\n${JSON.stringify(docFindings, null, 2)}`
   : qaMode
     ? 'Fix only the documents that the fixes of this run made false, if any. If none, commit nothing.'
-    : 'Write everything "Done when" of the spec asks of the documents, and nothing else, in the style of each document.'}
+    : 'Write everything "Done when" of the spec asks of the documents, and nothing else, in the style of each document. An earlier run may have written part of it: write only what is not there yet, and leave what a document already says.'}
 Today is ${A.today}. Follow the repository's rules about closing records. The owner's decisions are written by their
 content, never by their numbers. Commit it.`, { schema: BUILD, label: `documents:${pass}`, phase: 'Documents' })
   if (!docs || docs.questions.length) {
@@ -213,7 +242,7 @@ content, never by their numbers. Commit it.`, { schema: BUILD, label: `documents
 Check the documents changed since ${A.base} against "Done when" of the spec: one entry per document it names, with
 file:line in "code" and "-" in "test". "not met" only when a document is missing or says something false.
 In "violations", only what would mislead a reader or break a rule: a record deleted that should have moved, a
-document that now contradicts another or the code, anything outside the scope. ${NUMBERS}
+document that now contradicts another or the code, anything outside the scope. ${SPEC_RECORDS} ${NUMBERS}
 Wording, style, or a name that "Done when" does not ask for and is missing from a list that is otherwise right,
 goes to "suggestions", never to "violations".
 ${HISTORY}`,
