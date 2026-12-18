@@ -2,6 +2,7 @@
 name: qa-runner
 description: Runs the approved test cases of the qa-feature skill in the real app and records what it sees. It does not read the code and does not judge the rules.
 tools: Bash, Read
+model: sonnet
 omitClaudeMd: true
 ---
 
