@@ -112,6 +112,16 @@ fails, with a screenshot or a file for each one.
 The project needs its own skill to drive the app on throwaway data, `.claude/skills/verify/SKILL.md`.
 Without it, this one stops.
 
+## Between sessions
+
+A long session costs more with each message, because every message reads the whole conversation again.
+So each skill ends by overwriting `.rr/handoff.md` in the working folder: the work, what it left, the
+next command and what waits for you, in 15 lines at most. The folder ignores itself in git. A hook of
+the plugin shows the note when a session starts, after `/clear` and after a compaction, so a `/clear`
+between steps loses nothing that git and GitHub do not already keep. The note is a pointer: where it
+and the repository differ, the repository is right. A note tracked in git, or whose branch is gone,
+is not shown.
+
 ## Install
 
 Needs `git`, [`gh`](https://cli.github.com) with a session, and Bash (Git Bash on Windows).

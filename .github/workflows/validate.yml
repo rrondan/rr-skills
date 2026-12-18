@@ -28,7 +28,7 @@ jobs:
           claude plugin validate --strict ./plugins/rr-dev
 
       - name: Check the shell scripts
-        run: shellcheck plugins/rr-dev/skills/*/scripts/*.sh
+        run: shellcheck plugins/rr-dev/skills/*/scripts/*.sh plugins/rr-dev/hooks/*.sh
 
       # The plugin must not know about any machine.
       - name: Check for machine paths
