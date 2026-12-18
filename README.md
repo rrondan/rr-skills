@@ -119,7 +119,8 @@ So each skill ends by overwriting `.rr/handoff.md` in the working folder: the wo
 next command and what waits for you, in 15 lines at most. The folder ignores itself in git. A hook of
 the plugin shows the note when a session starts, after `/clear` and after a compaction, so a `/clear`
 between steps loses nothing that git and GitHub do not already keep. The note is a pointer: where it
-and the repository differ, the repository is right.
+and the repository differ, the repository is right. A note tracked in git, or whose branch is gone,
+is not shown.
 
 ## Install
 
