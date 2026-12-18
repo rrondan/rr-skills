@@ -97,3 +97,18 @@ says is not a change: it goes to `/rr-dev:build-spec <spec> --qa <run>`.
 
 Tell the user the next step: `/rr-dev:build-spec docs/specs/<feature>.md`, which builds only what the
 code does not meet yet.
+
+## Hand off
+
+Last, also when the skill stops to ask, overwrite `.rr/handoff.md` at the root of the working folder,
+in English and in 15 lines at most. A hook of this plugin shows it to the next session, also after
+`/clear`:
+
+- **Work**: the spec, the branch and the pull request.
+- **Done**: what this run left, in one line.
+- **Next**: the exact command, or what the user has to decide before it.
+- **Waiting**: each decision or action that is the user's, one line each.
+- **Facts**: only what the next session needs and git, GitHub and the repository do not show.
+
+If `.rr/.gitignore` does not exist, create it with the single line `*`. Write no secret in the note.
+Then tell the user that the state is saved, and that a `/clear` before the next command saves tokens.

@@ -131,3 +131,18 @@ them in the report, and the screen ones in the app. After QA passes, the designs
   run the checks again, and say in the report that no separate agent reviewed that fix.
 
 Do not push and do not open a pull request.
+
+## Hand off
+
+Last, also when the skill stops to ask, overwrite `.rr/handoff.md` at the root of the working folder,
+in English and in 15 lines at most. A hook of this plugin shows it to the next session, also after
+`/clear`:
+
+- **Work**: the spec, the branch and the pull request.
+- **Done**: what this run left, in one line.
+- **Next**: the exact command, or what the user has to decide before it.
+- **Waiting**: each decision or action that is the user's, one line each.
+- **Facts**: only what the next session needs and git, GitHub and the repository do not show.
+
+If `.rr/.gitignore` does not exist, create it with the single line `*`. Write no secret in the note.
+Then tell the user that the state is saved, and that a `/clear` before the next command saves tokens.

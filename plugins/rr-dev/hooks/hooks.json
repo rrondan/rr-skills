@@ -1,0 +1,16 @@
+{
+  "description": "Shows the note the last rr-dev skill left in this folder when a session starts, after /clear and after a compaction",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/show-hand-off.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}
