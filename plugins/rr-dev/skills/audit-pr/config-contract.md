@@ -46,6 +46,8 @@ is never "approved".
 | `ci` | `pass`, `fail`, `pending` (also when a check was cancelled) or `none`. The status `audit-pr` itself is not counted |
 | `checkout` | `match`, `different-commit` or `uncommitted-changes`: the local checkout against the audited commit |
 | `tests` | `ci`, `wait`, `local`, `ask` or `none:<reason>`: the decision that follows from the others |
+| `docs_only` | `yes` when every changed file is Markdown or an image, and none of them instructs an agent (`REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, a skill, an agent, `.claude/`, `.github/`). Then one reviewer reads it all |
+| `since`, `since_files` | The commit of your last published audit, and how many files of the pull request changed after it. The security reviewer reads only those. `none` and `-`, so everything is read: no earlier audit, its scope was reduced, it was of this same commit, the branch was rewritten, or the base branch changed the rules after it |
 | `local_run` | `passed` or `failed`, written by `run-verification.sh` from the exit codes |
 
 Local commands run only when all of these hold: CI has no result, the checkout is exactly the

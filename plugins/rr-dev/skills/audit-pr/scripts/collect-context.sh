@@ -12,6 +12,7 @@
 #   files.txt     added, deleted and path of each changed file ("-" means binary)
 #   rules.md      REVIEW.md of the base branch with its includes (if it exists)
 #   commands.txt  commands of its "## Verification" section (if it exists)
+#   since.diff, since-files.txt   what changed after the last full audit (if "since" is not none)
 #   base/ head/   full snapshots of both commits
 #
 # Next to it, and not inside because the reviewers must not read it:
@@ -78,6 +79,7 @@ if [[ -s "$out-history.md" ]]; then history="$(native "$out")-history.md"; else 
 # Rules: always from the base branch.
 rules=none
 missing_includes=""
+includes=()
 if git cat-file -e "$base:REVIEW.md" 2>/dev/null; then
   rules=project
   git show "$base:REVIEW.md" | tr -d '\r' > "$out/review.tmp"
@@ -88,6 +90,7 @@ if git cat-file -e "$base:REVIEW.md" 2>/dev/null; then
         printf '\n<!-- begin %s -->\n' "$path"
         git show "$base:$path" | tr -d '\r'
         printf '\n<!-- end %s -->\n\n' "$path"
+        includes+=("$path")
       else
         missing_includes+="${missing_includes:+ }$path"
       fi
@@ -101,6 +104,45 @@ if git cat-file -e "$base:REVIEW.md" 2>/dev/null; then
 fi
 rules_changed=no
 if cut -f3 "$out/files.txt" | grep -qxiE '(.*/)?(REVIEW|CLAUDE)\.md'; then rules_changed=yes; fi
+
+# Documents only: no code, and no file that instructs an agent, which is code for this purpose.
+docs_only="$(awk -F'\t' '
+  { p = tolower($3) }
+  p !~ /\.(md|png|jpe?g|webp|gif)$/ { code = 1 }
+  p ~ /(^|\/)(review|claude|claude\.local|agents|skill)\.md$/ { code = 1 }
+  p ~ /(^|\/)(\.claude|\.github|agents|commands|skills|plugins)\// { code = 1 }
+  END { print code ? "no" : "yes" }' "$out/files.txt")"
+
+# What changed since your last published audit, for the reviewer that does not read it all again.
+# Only when that audit still counts: full scope, its commit is part of this one, and the rules are the
+# same since then. Otherwise, and for a second audit of the same commit, "none": everything is read.
+since=none
+since_files=-
+if [[ "$history" != none ]]; then
+  read -r last_at last_sha last_scope < <(awk '
+    /^<!-- [0-9TZ:-]+ -->$/ { at = $2; open = 0 }
+    /^## audit-pr: / { open = 1; scope = /reduced scope/ ? "reduced" : "full" }
+    open && /^- Commit: `[0-9a-f]+`$/ { sha = $3; gsub(/`/, "", sha); line = at " " sha " " scope; open = 0 }
+    END { print line }' "$out-history.md") || true
+  if [[ "${last_sha:-}" =~ ^[0-9a-f]{40}$ && "$last_sha" != "$head" && "$last_scope" == full ]] \
+    && git merge-base --is-ancestor "$last_sha" "$head" 2>/dev/null \
+    && [[ -z "$(git log -1 --format=%H --since="$last_at" "$base" -- REVIEW.md CLAUDE.md "${includes[@]}")" ]]
+  then
+    since="$last_sha"
+    # Only files of the pull request: a merge of the base branch is not its work.
+    : > "$out/since.diff"
+    : > "$out/since-files.txt"
+    g diff --name-only --no-renames "$since" "$head" | grep -Fxf <(cut -f3 "$out/files.txt") > "$out/since.tmp" || true
+    if [[ -s "$out/since.tmp" ]]; then
+      tr '\n' '\0' < "$out/since.tmp" | xargs -0 -n 50 git --literal-pathspecs -c core.quotePath=false \
+        diff --no-ext-diff --no-textconv --no-color --no-renames "$since" "$head" -- > "$out/since.diff"
+      tr '\n' '\0' < "$out/since.tmp" | xargs -0 -n 50 git --literal-pathspecs -c core.quotePath=false \
+        diff --numstat --no-renames "$since" "$head" -- > "$out/since-files.txt"
+    fi
+    rm "$out/since.tmp"
+    since_files=$(wc -l < "$out/since-files.txt" | tr -d ' ')
+  fi
+fi
 
 # Stack: the first stacks/*.md whose "detect" file is in the root of the head.
 stack=none
@@ -173,6 +215,9 @@ checkout=$checkout
 tests=$tests
 changed_files=$(wc -l < "$out/files.txt" | tr -d ' ')
 diff_lines=$(wc -l < "$out/pr.diff" | tr -d ' ')
+docs_only=$docs_only
+since=$since
+since_files=$since_files
 EOF
 echo "dir=$(native "$out")"
 echo "history=$history"

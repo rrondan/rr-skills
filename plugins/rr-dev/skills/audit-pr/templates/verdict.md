@@ -19,11 +19,13 @@
 
 ## Suggestions
 
-1. **<Title>** (`path/to/file.ext:45`): <what and why>
+1. **<Title>** (`path/to/file.ext:45`): <what goes wrong, and why>
+
+<Five at most.>
 
 ## Limits
 
-- Not read: <files, or "every changed file was read">
+- Not read: <each file by its path, tests included, or "every changed file was read">
 - Not run: <commands and why, with the exact error if one failed to start>
-- Left out: <suggestions already answered in an earlier audit, if there are any>
+- Left out: <suggestions already answered in an earlier audit, and how many for the limit of five>
 - Not verified: <claims a reviewer made that could not be confirmed or ruled out>
