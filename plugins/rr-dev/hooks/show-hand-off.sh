@@ -13,7 +13,8 @@ if git -C "$root" ls-files --error-unmatch .rr/handoff.md >/dev/null 2>&1; then
 fi
 
 # A note whose branch is gone is out of date: the work was merged or dropped.
-branch=$(sed -n '1s/^Branch: *//p' "$note" | tr -d '\r')
+# Only the first word is the name: a note may say more on that line.
+branch=$(sed -n '1s/^Branch: *\([^[:space:]]*\).*/\1/p' "$note" | tr -d '\r`')
 if [ -z "$branch" ] || ! git -C "$root" rev-parse --verify --quiet "refs/heads/$branch" >/dev/null; then
   exit 0
 fi
