@@ -65,6 +65,15 @@ case "$(fact checkout)" in
   *) checkout_line="The local checkout is another commit, so no local command was run." ;;
 esac
 
+# What the reviewers were told to read (step 3 of the skill).
+read_line=""
+since="$(fact since)"
+if [[ "$(fact docs_only)" == yes ]]; then
+  read_line="Documents only: one reviewer read the whole pull request."
+elif [[ -n "$since" && "$since" != none ]]; then
+  read_line="Correctness was reviewed on the whole pull request; security and rules, on what changed since the audit of \`$since\` ($(fact since_files) files)."
+fi
+
 {
   echo "$rules_line"
   echo
@@ -73,6 +82,7 @@ esac
   echo "- Commit: \`$head\`"
   echo "- $checks"
   echo "- $checkout_line"
+  [[ -z "$read_line" ]] || echo "- $read_line"
   echo
   if [[ -n "$local_run" ]]; then tr -d '\r' < "$dir/local-run.md"; echo; fi
   tr -d '\r' < "$dir/verdict.md"

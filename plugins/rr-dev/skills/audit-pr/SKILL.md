@@ -66,14 +66,19 @@ something cannot run without having tried it.
 
 ## 3. Review
 
-Start both reviewers in parallel with the Agent tool, and wait for both:
+Start the reviewers in parallel with the Agent tool, and wait for them:
 
-- `rr-dev:correctness-reviewer`: bugs, invariants, test data and coverage.
-- `rr-dev:security-reviewer`: security, and the rules the repository declares.
+- `rr-dev:correctness-reviewer`: bugs, invariants, test data and coverage. It always reads the whole
+  pull request.
+- `rr-dev:security-reviewer`: security, and the rules the repository declares. With `since=none`, such as
+  in a first audit, it reads the whole pull request. With a commit in `since`, it reads what changed after
+  it, because your audit of that commit covered the rest. It is not started in two cases: `docs_only=yes`,
+  where the other one checks the rules too, and a commit in `since` with `since_files=0`, where nothing is
+  new.
 
-Give each one only this: the value of `dir`, the values of `rules`, `stack` and
-`rules_changed_by_pr`, and the instruction to follow its own method. Do not summarize the pull
-request or pass on what it claims about itself.
+Give each one only this: the value of `dir`, the values of `rules`, `stack`, `rules_changed_by_pr` and
+`docs_only`, and the instruction to follow its own method. Give `since` to the security reviewer alone.
+Do not summarize the pull request or pass on what it claims about itself.
 
 If a reviewer fails, or says it left files unread, that part is still to be read. **Code, migrations and
 configuration that neither reviewer read are read before deciding**: by you, or by the same reviewer
@@ -90,8 +95,10 @@ say under Limits which reviewer did not read it.
   input to the wrong result. Drop what does not hold.
 - **Blocking**: a defect you confirmed, with a concrete failure, or a confirmed violation of a rule
   that `rules.md` calls blocking.
-- **Suggestion**: anything else worth doing. Merge duplicates, skip trivial formatting, and respect
-  what `rules.md` says not to report.
+- **Suggestion**: anything else worth doing, **five at most**. Each one says what goes wrong for a user,
+  the data or the next change; if you cannot say it, leave it out. With more than five, keep those that
+  would cost the most. Merge duplicates, skip trivial formatting, and respect what `rules.md` says not to
+  report. Each suggestion costs the owner a decision, and each one taken is a new commit to audit.
 - **Check every `path:line` you are going to publish**, suggestions included: open the file in
   `<dir>/head` and confirm that the line says what the finding claims. Reviewers sometimes give the
   line of `pr.diff` instead.
@@ -109,9 +116,12 @@ are worth more when they do not know what was said before.
   (`git diff <its commit> <head> -- <file>`), or if the reason of the answer is false. Say which of the
   two.
 - **An answer never closes a blocking finding.** If you confirmed it, it blocks, whatever was said.
-- **"Fixed" is a claim.** Check it in `<dir>/head`.
+- **Open every blocking finding of the earlier verdicts again** in `<dir>/head`, also when the reviewers do
+  not name it: with a `since`, nobody else looks at it. One that still holds blocks. "Fixed" is a claim, not
+  a proof.
 
-Say under Limits which suggestions you left out for this reason, in one line.
+Say under Limits which suggestions you left out for this reason, in one line, and how many for the limit
+of five.
 
 ## 5. Write the verdict
 
@@ -138,10 +148,12 @@ End by showing the result, the blocking findings in one line each, and the link 
 Last, also when the skill stops to ask, leave a note for the next session. A hook of this plugin shows
 it when a session starts, also after `/clear`.
 
-1. If `.rr/.gitignore` does not exist at the root of the working folder, create it with the single line
-   `*`, first: without it the note is an untracked file, and the next audit stops on it.
-2. Overwrite `.rr/handoff.md`, in English and in 15 lines at most. The first line is `Branch: <name>`:
-   the hook hides the note once that branch is gone. Then:
+1. If `.rr/.gitignore` at the root of the working folder does not exist or has no line `*`, write it with
+   that single line, first: without it the note is an untracked file, and the next audit stops on it.
+2. Overwrite `.rr/handoff.md`, in English and in 15 lines at most. The first line is `Branch: <name>`,
+   with nothing else: the hook hides the note once that branch is gone. Start from what is true now, not
+   from the old note: a line of it stays only if you checked it, and what the owner already decided or did
+   is not waiting any more. Then:
    - **Work**: the spec and the pull request.
    - **Done**: what this run left, in one line.
    - **Next**: the exact command, or what the user has to decide before it.

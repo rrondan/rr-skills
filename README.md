@@ -63,7 +63,12 @@ last commit, even by its own author.
   request cannot rewrite the rules it is judged by.
 - **CI first.** Tests run locally only when CI has no result, and only on your own pull requests
   unless you say yes.
-- **Two read-only reviewers and a tech lead** that verifies each blocking claim before it counts.
+- **Two read-only reviewers and a tech lead** that verifies each blocking claim before it counts. A pull
+  request of documents only gets one.
+- **A second audit costs less.** Correctness is read on the whole pull request again. Security and rules, only
+  on what changed since your last audit, unless that one was partial, the branch was rewritten or the rules
+  changed. The verdict says which.
+- **Five suggestions at most**, each with what goes wrong if it is not taken.
 - **It does not repeat itself.** A suggestion you already answered stays out unless its code changed. An
   answer never closes a blocking finding.
 - **Honest limits.** The verdict says what was not read, not run and not verified. Code that nobody read
