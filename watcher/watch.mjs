@@ -9,7 +9,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { act, trackFailure } from './act.mjs';
-import { decide } from './decide.mjs';
+import { decide, openSuggestions } from './decide.mjs';
 import { log, notify, openState, runCommand, tellStopped } from './machine.mjs';
 
 const run = async (tool, args, cwd) =>
@@ -45,15 +45,15 @@ async function readOrca(path) {
 }
 
 // The columns of the board of issues, as { name: id }. GitHub has it in public preview: when
-// it cannot be read, the rest of the watcher goes on.
+// it cannot be read, the rest of the watcher goes on, and `error` says why.
 async function readBoard(gh, slug) {
   const [owner, name] = slug.split('/');
   const query = 'query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){planningStatuses(first:50){nodes{id name}}}}';
   try {
     const answer = await gh('api', 'graphql', '-f', query, '-f', `owner=${owner}`, '-f', `name=${name}`);
-    return Object.fromEntries(answer.data.repository.planningStatuses.nodes.map((s) => [s.name, s.id]));
-  } catch {
-    return null;
+    return { board: Object.fromEntries(answer.data.repository.planningStatuses.nodes.map((s) => [s.name, s.id])) };
+  } catch (error) {
+    return { board: null, error: (error.stderr?.trim() || error.message).split('\n')[0] };
   }
 }
 
@@ -99,7 +99,7 @@ async function readFacts(path, me) {
   await run('git', ['fetch', '--quiet', '--prune'], path);
   const info = await gh('repo', 'view', '--json', 'nameWithOwner,defaultBranchRef');
   const repo = { path: path.replaceAll('\\', '/'), slug: info.nameWithOwner, defaultBranch: info.defaultBranchRef.name };
-  const [issues, board, open, merged, worktrees, refs, contained] = await Promise.all([
+  const [issues, { board, error: boardError }, open, merged, worktrees, refs, contained] = await Promise.all([
     gh('api', '--paginate', '--slurp', `repos/${repo.slug}/issues?state=open&per_page=100`),
     readBoard(gh, repo.slug),
     gh('pr', 'list', '--state', 'open', '--limit', '50', '--json', 'number,author,headRefName,headRefOid,isDraft,isCrossRepository,mergeable,comments,statusCheckRollup,updatedAt'),
@@ -113,6 +113,7 @@ async function readFacts(path, me) {
     me,
     repo,
     board,
+    boardError,
     worktrees,
     emptyFolders: readEmptyFolders(path, worktrees),
     openIssues: issues
@@ -130,6 +131,7 @@ async function readFacts(path, me) {
       checks: p.statusCheckRollup ?? [],
       quietMinutes: (Date.now() - Date.parse(p.updatedAt)) / 60000,
       audits: p.comments.filter((c) => c.author?.login === me && /^## audit-pr: /m.test(c.body)).length,
+      suggestions: openSuggestions(p.comments.filter((c) => c.author?.login === me).map((c) => c.body), p.headRefOid),
     })),
     mergedPulls: merged.map((p) => ({ number: p.number, author: p.author.login, branch: p.headRefName, commit: p.headRefOid, fork: p.isCrossRepository })),
     branches: lines(refs).map((l) => {
@@ -184,6 +186,11 @@ for (const [index, result] of results.entries()) {
     }
     process.exitCode = 1;
     continue;
+  }
+  const { boardError } = result.value;
+  if (boardError) {
+    console.log(`  ! the board of issues: ${boardError}`);
+    if (real) log(`${name}: the board of issues: ${boardError}`);
   }
   const actions = decide(result.value);
   if (!actions.length) console.log('  nothing to do');

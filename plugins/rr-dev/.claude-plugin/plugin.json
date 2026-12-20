@@ -1,6 +1,6 @@
 {
   "name": "rr-dev",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Write and build a spec, test the feature in the real app, audit the pull request and publish the verdict as a merge gate, and fix what it found. Small changes go without a spec",
   "author": {
     "name": "rrondan"

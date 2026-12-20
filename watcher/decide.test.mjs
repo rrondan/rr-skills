@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ciState, decide } from './decide.mjs';
+import { ciState, decide, openSuggestions } from './decide.mjs';
 
 const pass = { name: 'CI', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const audit = (state) => ({ context: 'audit-pr', state });
@@ -93,6 +93,25 @@ test('it never merges', () => {
   assert.deepEqual([action.kind, action.commands], ['notice', []]);
 });
 
+test('it says when the suggestions of the audit have no answer', () => {
+  const told = (suggestions) => one({ openPulls: [pull({ checks: [pass, audit('SUCCESS')], suggestions })] }).what;
+  assert.match(told(2), /you can merge it\. First answer .*\(2\)/);
+  assert.match(told(0), /you can merge it$/);
+});
+
+test('only the suggestions of the last commit that nobody answered count', () => {
+  const verdict = (commit, list) => `Audited with the rules.\r\n\r\n## audit-pr: no blocking findings\r\n\r\n- Commit: \`${commit}\`\r\n\r\n## Blocking\r\n\r\n1. not this\r\n\r\n## Suggestions\r\n\r\n${list}\r\n\r\n## Limits\r\n\r\n1. nor this`;
+  const two = verdict('c1', '1. **A** (`a:1`): x\r\n2. **B**: y');
+  const answer = '## Answer to the audit of `c1`\n\n| S1 |';
+  assert.equal(openSuggestions([two], 'c1'), 2);
+  assert.equal(openSuggestions([two, 'a comment'], 'c1'), 2);
+  assert.equal(openSuggestions([two, answer], 'c1'), 0);
+  assert.equal(openSuggestions([two, answer, two], 'c1'), 2);
+  assert.equal(openSuggestions([two], 'c2'), 0);
+  assert.equal(openSuggestions([verdict('c1', 'None.')], 'c1'), 0);
+  assert.equal(openSuggestions([], 'c1'), 0);
+});
+
 test('drafts, forks and pull requests of others are left alone', () => {
   assert.deepEqual(plan({ openPulls: [pull({ draft: true }), pull({ fork: true }), pull({ author: 'other' })] }), []);
 });
@@ -132,4 +151,12 @@ test('without the board no issue starts, and the rest goes on', () => {
   for (const broken of [null, {}, { Todo: 's' }]) {
     assert.deepEqual(plan({ board: broken, openIssues: todo, openPulls: [pull()] }).map((a) => a.kind), ['audit', 'notice']);
   }
+});
+
+test('it tells apart a board that cannot be read, one with other columns, and issues with no column', () => {
+  const todo = [issue(1, ['todo', 'quick-change'])];
+  assert.match(one({ board: null, openIssues: todo }).what, /cannot be read/);
+  assert.match(one({ board: { Open: 's' }, openIssues: todo }).what, /has no columns/);
+  assert.match(one({ openIssues: [issue(1, ['quick-change'], { column: undefined })] }).what, /no open issue has a column/);
+  assert.deepEqual(plan({ openIssues: [issue(1, [], { column: undefined }), issue(2, [])] }), []);
 });

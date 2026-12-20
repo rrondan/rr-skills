@@ -150,28 +150,34 @@ suggestions, or with a blocking finding: `fix-pr` answers them all then.
 
 1. **Check each suggestion in the code** of `<dir>/head`, as you did with the blocking claims. One that does
    not hold gets no issue: say why.
-2. **Look for it in the open issues** (`gh issue list --state open --limit 100`). One that is there is linked,
-   not created again.
+2. **Look for it in the issues, the closed ones too** (`gh issue list -R <repo> --state all --limit 300`). One
+   that is open is linked, not created again. One that was closed as not planned was already decided: let it go,
+   and link it. One that was closed as done and still holds gets a new issue that names it.
 3. **Show the issues you propose**, and say which suggestions you would let go and why. Suggestions about code
    that one change would fix go in one issue, and unrelated ones apart. All those about documents go in a single
    issue. For each one give the title, the labels and one line. If the repository is public, say that the issues will be too.
-4. **Ask, and wait for the answer.** Create nothing before a clear yes. Say that the merge does not have to wait:
-   neither an issue nor a comment changes the commit, so the audit still counts.
+4. **Ask, and wait for the answer.** Create nothing before a clear yes. Say that neither an issue nor a comment
+   changes the commit, so the audit still counts, and that it is better to answer before merging: this chat may
+   close with the worktree of the branch. Say too that the same yes publishes the answer in the pull request,
+   with the links.
 
-After the yes, create each issue with `gh issue create --body-file <file>`, in the language the repository's
-issues use:
+In every `gh` command of this step, `<repo>` is the `repo` fact: the folder you are in may be another repository.
+
+After the yes, create each issue with `gh issue create -R <repo> --body-file <file>`, in the language the
+repository's issues use:
 
 - The pull request and the number of the suggestion, what goes wrong and for whom, where (`path:line` and the
   commit), what is expected, and the test that would prove it. Say what you read in the code and did not see
   in the app.
-- Your own words, with no secret and no real data. A weakness that somebody could use is never described in a
-  public issue: tell the user, and let them decide where it goes.
-- The labels that fit, only those the repository already has (`gh label list`): `quick-change` if it is small
-  as that skill defines it, `spec` if it is not, `needs-owner` if it waits for a decision of the owner.
+- Your own words, with no secret and no real data. Copy nothing from the pull request except names and
+  paths. A weakness that somebody could use is never described in a public issue: tell the user, and let them
+  decide where it goes.
+- The labels that fit, only those the repository already has (`gh label list -R <repo>`): `quick-change` if it
+  is small as that skill defines it, `spec` if it is not, `needs-owner` if it waits for a decision of the owner.
 - Do not assign it and do not move it on the board. It waits until the user chooses it.
 
-Then answer in the pull request with `gh pr comment <PR number> --body-file <file>`. The yes covers this comment
-if you said so when you asked. Keep the first line as it is: the next audit finds the answers by it.
+Then answer in the pull request with `gh pr comment <PR number> -R <repo> --body-file <file>`, in English and
+with the same limits on the text. Keep the first line as it is: the next audit finds the answers by it.
 
 ```markdown
 ## Answer to the audit of `<audited commit>`
