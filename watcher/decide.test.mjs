@@ -5,7 +5,7 @@ import { ciState, decide } from './decide.mjs';
 const pass = { name: 'CI', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const audit = (state) => ({ context: 'audit-pr', state });
 const issue = (number, labels, more = {}) => ({ number, labels, author: 'me', body: '', ...more });
-const pull = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', draft: false, fork: false, mergeable: 'MERGEABLE', checks: [pass], audits: 0, ...more });
+const pull = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', draft: false, fork: false, mergeable: 'MERGEABLE', commit: 'c1', checks: [pass], audits: 0, quietMinutes: 60, ...more });
 const merged = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', commit: 'c1', fork: false, ...more });
 const tree = (more = {}) => ({ path: 'C:/x/orca/workspaces/r/issue-1', branch: 'fix/a', main: false, unsaved: [], ...more });
 const plan = (more) =>
@@ -30,19 +30,19 @@ test('an issue without "ready" starts nothing', () => assert.deepEqual(plan({ op
 test('a ready issue takes its label and starts its skill', () => {
   const action = one({ openIssues: [issue(1, ['ready', 'quick-change'])] });
   assert.equal(action.kind, 'start');
-  assert.match(action.commands[0], /--add-label in-progress --remove-label ready/);
-  assert.match(action.commands[1], /"\/rr-dev:quick-change 1"/);
+  assert.match(action.commands[0].join(' '), /--add-label in-progress --remove-label ready/);
+  assert.equal(action.commands[1].at(-1), '/rr-dev:quick-change 1');
 });
 
 test('a spec takes its name from the issue, and asks for it when it is missing', () => {
   const labels = ['ready', 'spec'];
-  assert.match(one({ openIssues: [issue(1, labels, { body: 'Next: `/rr-dev:write-spec a-panel`' })] }).commands[1], /"\/rr-dev:write-spec a-panel"/);
+  assert.equal(one({ openIssues: [issue(1, labels, { body: 'Next: `/rr-dev:write-spec a-panel`' })] }).commands[1].at(-1), '/rr-dev:write-spec a-panel');
   assert.equal(one({ openIssues: [issue(1, labels)] }).kind, 'notice');
 });
 
 test('the text of an issue cannot add anything to the command', () => {
   const body = '/rr-dev:write-spec a-panel" && calc "';
-  assert.match(one({ openIssues: [issue(1, ['ready', 'spec'], { body })] }).commands[1], /--prompt "\/rr-dev:write-spec a-panel"$/);
+  assert.equal(one({ openIssues: [issue(1, ['ready', 'spec'], { body })] }).commands[1].at(-1), '/rr-dev:write-spec a-panel');
 });
 
 test('a ready issue of another person, or one that waits for the owner, is only told', () => {
@@ -60,8 +60,15 @@ test('one issue at a time, the oldest first', () => {
 test('a pull request is audited only when its CI finished well', () => {
   assert.equal(one({ openPulls: [pull()] }).kind, 'audit');
   assert.equal(one({ openPulls: [pull({ checks: [] })] }).kind, 'audit');
+  assert.deepEqual(plan({ openPulls: [pull({ checks: [], quietMinutes: 1 })] }), []);
   assert.deepEqual(plan({ openPulls: [pull({ checks: [{ name: 'CI', status: 'QUEUED' }] })] }), []);
   assert.equal(one({ openPulls: [pull({ checks: [{ name: 'CI', status: 'COMPLETED', conclusion: 'FAILURE' }] })] }).kind, 'notice');
+});
+
+test('a new commit is another audit, the same commit is not', () => {
+  const key = (commit) => one({ openPulls: [pull({ commit })] }).key;
+  assert.equal(key('c1'), key('c1'));
+  assert.notEqual(key('c1'), key('c2'));
 });
 
 test('it stops auditing after two', () => {
@@ -73,7 +80,7 @@ test('an audit that blocks starts fix-pr in the worktree of the branch, and neve
   const openPulls = [pull({ checks: [pass, audit('FAILURE')] })];
   const action = one({ openPulls, worktrees: [tree()] });
   assert.equal(action.kind, 'fix');
-  assert.match(action.commands[0], /path:C:\/x\/orca\/workspaces\/r\/issue-1/);
+  assert.ok(action.commands[0].includes('path:C:/x/orca/workspaces/r/issue-1'));
   assert.equal(one({ openPulls }).kind, 'notice');
 });
 
@@ -89,9 +96,9 @@ test('drafts, forks and pull requests of others are left alone', () => {
 test('a merged branch goes with its worktree', () => {
   const action = one({ mergedPulls: [merged()], branches: branch, worktrees: [tree()] });
   assert.equal(action.kind, 'clean');
-  assert.match(action.commands[0], /^orca worktree rm/);
-  assert.match(action.commands[1], /branch -D fix\/a$/);
-  assert.match(one({ mergedPulls: [merged()], branches: branch, worktrees: [tree({ path: 'E:/r-a' })] }).commands[0], /^git -C "E:\/r" worktree remove/);
+  assert.match(action.commands[0].join(' '), /^orca worktree rm/);
+  assert.match(action.commands[1].join(' '), /branch -D fix\/a$/);
+  assert.match(one({ mergedPulls: [merged()], branches: branch, worktrees: [tree({ path: 'E:/r-a' })] }).commands[0].join(' '), /^git -C E:\/r worktree remove/);
 });
 
 test('it deletes nothing that could be lost', () => {
@@ -106,12 +113,12 @@ test('it deletes nothing that could be lost', () => {
 
 test("Orca's own branch goes only when its issue is closed, it holds nothing and nobody uses it", () => {
   const branches = [{ name: 'me/issue-5', commit: 'c1', merged: true }];
-  assert.match(one({ branches }).commands[0], /branch -d me\/issue-5$/);
+  assert.match(one({ branches }).commands[0].join(' '), /branch -d me\/issue-5$/);
   assert.deepEqual(plan({ branches, openIssues: [issue(5, [])] }), []);
   assert.deepEqual(plan({ branches, worktrees: [tree({ branch: 'me/issue-5' })] }), []);
   assert.deepEqual(plan({ branches: [{ ...branches[0], merged: false }] }), []);
 });
 
 test('an empty folder that a worktree left is deleted with a command that only takes empty ones', () => {
-  assert.deepEqual(one({ emptyFolders: ['E:/r-a'] }).commands, ['rmdir "E:/r-a"']);
+  assert.deepEqual(one({ emptyFolders: ['E:/r-a'] }).commands, [['rmdir', 'E:/r-a']]);
 });

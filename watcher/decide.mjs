@@ -1,9 +1,11 @@
 // Decides what comes next for one repository. It reads nothing and changes nothing: the
 // same facts always give the same actions. Each action has `what`, for a person, and
-// `commands`; one with no commands is only a notice.
+// `commands`, each a program and its arguments; one with no commands is only a notice. One with
+// a `key` must run once for that key: the facts do not show at once that it was started.
 
 const AUDIT = 'audit-pr';
 const MAX_AUDITS = 2;
+const CI_MAY_COME = 10; // minutes
 
 export function ciState(checks) {
   const states = checks
@@ -21,9 +23,7 @@ export function ciState(checks) {
   return states.length ? 'pass' : 'none';
 }
 
-const quote = (text) => `"${text}"`;
-const agent = (path, prompt) =>
-  `orca agent launch --agent claude --worktree ${quote(`path:${path}`)} --prompt ${quote(prompt)}`;
+const agent = (path, prompt) => ['orca', 'agent', 'launch', '--agent', 'claude', '--worktree', `path:${path}`, '--prompt', prompt];
 
 function forIssue(issue, repo) {
   const labels = issue.labels;
@@ -42,9 +42,11 @@ function forIssue(issue, repo) {
     kind: 'start',
     what: `#${issue.number} is ready: start ${prompt}`,
     commands: [
-      `gh issue edit ${issue.number} -R ${repo.slug} --add-label in-progress --remove-label ready`,
-      `orca worktree create --repo ${quote(`path:${repo.path}`)} --name issue-${issue.number} --issue ${issue.number} --no-parent ` +
-        `--base-branch origin/${repo.defaultBranch} --setup run --agent claude --prompt ${quote(prompt)}`,
+      ['gh', 'issue', 'edit', `${issue.number}`, '-R', repo.slug, '--add-label', 'in-progress', '--remove-label', 'ready'],
+      [
+        ...['orca', 'worktree', 'create', '--repo', `path:${repo.path}`, '--name', `issue-${issue.number}`, '--issue', `${issue.number}`],
+        ...['--no-parent', '--base-branch', `origin/${repo.defaultBranch}`, '--setup', 'run', '--agent', 'claude', '--prompt', prompt],
+      ],
     ],
   };
 }
@@ -59,13 +61,15 @@ function forPull(pr, facts) {
   if (audit === 'SUCCESS') return notice('the audit of its last commit does not block: you can merge it');
   if (audit === 'FAILURE' || audit === 'ERROR') {
     if (!path) return notice(`the audit blocks, and no worktree has its branch: run /rr-dev:fix-pr ${pr.number} on it`);
-    return { kind: 'fix', what: `PR #${pr.number}: the audit blocks, start fix-pr, which asks before changing anything`, commands: [agent(path, `/rr-dev:fix-pr ${pr.number}`)] };
+    return { kind: 'fix', key: `fix #${pr.number} ${pr.commit}`, what: `PR #${pr.number}: the audit blocks, start fix-pr, which asks before changing anything`, commands: [agent(path, `/rr-dev:fix-pr ${pr.number}`)] };
   }
   const ci = ciState(pr.checks);
   if (ci === 'fail') return notice('its CI fails');
   if (ci === 'pending') return null;
+  // Just after a push there are no checks yet, and that looks like a repository with no CI.
+  if (ci === 'none' && pr.quietMinutes < CI_MAY_COME) return null;
   if (pr.audits >= MAX_AUDITS) return notice(`it was already audited ${pr.audits} times: run /rr-dev:audit-pr ${pr.number} yourself if you want another`);
-  return { kind: 'audit', what: `PR #${pr.number}: its CI finished, start the audit`, commands: [agent(path ?? repo.path, `/rr-dev:audit-pr ${pr.number}`)] };
+  return { kind: 'audit', key: `audit #${pr.number} ${pr.commit}`, what: `PR #${pr.number}: its CI finished, start the audit`, commands: [agent(path ?? repo.path, `/rr-dev:audit-pr ${pr.number}`)] };
 }
 
 function forMerged(pr, facts) {
@@ -83,11 +87,11 @@ function forMerged(pr, facts) {
     // Nothing unsaved was found, so --force only drops line endings and ignored files.
     commands.push(
       worktree.path.includes('/orca/workspaces/')
-        ? `orca worktree rm --worktree ${quote(`path:${worktree.path}`)} --force`
-        : `git -C ${quote(repo.path)} worktree remove --force ${quote(worktree.path)}`,
+        ? ['orca', 'worktree', 'rm', '--worktree', `path:${worktree.path}`, '--force']
+        : ['git', '-C', repo.path, 'worktree', 'remove', '--force', worktree.path],
     );
   }
-  commands.push(`git -C ${quote(repo.path)} branch -D ${pr.branch}`);
+  commands.push(['git', '-C', repo.path, 'branch', '-D', pr.branch]);
   return { kind: 'clean', what: `PR #${pr.number} is merged: delete ${worktree ? 'its worktree and ' : ''}the local branch ${pr.branch}`, commands };
 }
 
@@ -100,7 +104,7 @@ function forLeftover(branch, facts) {
   return {
     kind: 'clean',
     what: `#${number} is closed: delete the empty branch ${branch.name} that Orca made`,
-    commands: [`git -C ${quote(facts.repo.path)} branch -d ${branch.name}`],
+    commands: [['git', '-C', facts.repo.path, 'branch', '-d', branch.name]],
   };
 }
 
@@ -108,8 +112,8 @@ function forLeftover(branch, facts) {
 // its empty folder stays.
 const forEmptyFolder = (path) => ({
   kind: 'clean',
-  what: 'an empty folder was left by a deleted worktree: if it cannot be deleted, close the chat or terminal open in it',
-  commands: [`rmdir ${quote(path)}`],
+  what: `delete the empty folder ${path}, left by a deleted worktree`,
+  commands: [['rmdir', path]],
 });
 
 export function decide(facts) {
