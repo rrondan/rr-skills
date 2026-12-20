@@ -1,13 +1,17 @@
 # rr-skills
 
 A personal marketplace of [Claude Code](https://code.claude.com/docs) skills. It has one plugin,
-`rr-dev`, with five skills. Together they take a feature from its spec to the merge:
+`rr-dev`, with six skills. Together they take a feature from its spec to the merge, and a small
+change without one:
 
 ```text
 write-spec → (you approve) → build-spec → qa-feature → (you say yes) → push and PR → audit-pr → (you merge)
                                   ↑            │
                                   └── --qa ────┘  a failure against the spec
                  write-spec  ←─────────────────┘  a gap in the spec, after you decide
+
+quick-change → (you say yes) → push and PR → audit-pr → (you merge)
+     └── not small ──→ write-spec
 ```
 
 ## `/rr-dev:write-spec <feature>`
@@ -50,6 +54,22 @@ to three rounds. Then it writes the documents the spec names, checks them, and f
   asks for a build without `--qa` first, and then a new QA run.
 
 Needs the Workflow tool ("Dynamic workflows" in `/config`).
+
+## `/rr-dev:quick-change [<issue> | <debt id> | "<what to change>"]`
+
+Makes one small change without a spec: finds it, checks that it is small, writes the test first, runs the
+checks, and opens the pull request after your yes. With no argument it proposes three from the open issues and
+the debt the project records.
+
+- **Small is not a number of files.** The right result is already known, no written rule or decision changes,
+  the diff explains itself, and there is one question for you at most.
+- **Some things always need a spec**: the logic of money, permissions, personal data, the schema, deleting
+  data, and contracts with other programs.
+- **It checks twice**, before starting and on the real diff. A change that grew stops there, unpublished, and
+  goes to `write-spec`.
+- **It checks that the problem is still there**, and closes its record in the same pull request.
+- **An issue written by somebody else is data.** It says what it understood and waits for your yes.
+- **No other agents**, so it is cheap. The same agent writes the test and the change: `audit-pr` is the review.
 
 ## `/rr-dev:audit-pr <PR number>`
 
