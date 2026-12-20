@@ -1,7 +1,7 @@
 // What the real mode needs from this computer: its memory, its log, the programs and the
 // notifications of Windows.
 import { execFile, spawnSync } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rmdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -9,15 +9,30 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const home = process.env.RR_WATCHER_HOME ?? join(process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'state'), 'rr-watcher');
-const STALE = 30 * 60 * 1000;
+const stopped = join(home, 'stopped');
+const DAY = 24 * 60 * 60 * 1000;
+
+// Windows ends a run that takes too long without letting it delete its lock. After a day the
+// number may belong to another program.
+function abandoned(lock) {
+  if (Date.now() - statSync(lock).mtimeMs > DAY) return true;
+  const pid = Number(readFileSync(lock, 'utf8'));
+  if (!pid) return false; // it is being written
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return error.code === 'ESRCH';
+  }
+}
 
 // One run at a time. Returns null when another one is working.
 export function openState() {
   mkdirSync(home, { recursive: true });
   const lock = join(home, 'lock');
-  if (existsSync(lock) && Date.now() - statSync(lock).mtimeMs > STALE) rmSync(lock);
+  if (existsSync(lock) && abandoned(lock)) rmSync(lock);
   try {
-    closeSync(openSync(lock, 'wx'));
+    writeFileSync(lock, `${process.pid}`, { flag: 'wx' });
   } catch (error) {
     if (error.code === 'EEXIST') return null;
     throw error;
@@ -34,8 +49,19 @@ export function openState() {
       writeFileSync(`${file}.new`, JSON.stringify({ started, told, failures }, null, 2));
       renameSync(`${file}.new`, file);
     },
-    close: () => rmSync(lock, { force: true }),
+    close() {
+      rmSync(stopped, { force: true });
+      rmSync(lock, { force: true });
+    },
   };
+}
+
+// The same reason is told once, until a run finishes.
+export function tellStopped(error) {
+  log(`stopped: ${error.stack}`);
+  if (existsSync(stopped) && readFileSync(stopped, 'utf8') === error.message) return;
+  writeFileSync(stopped, error.message);
+  notify('rr-watcher', `It stopped and did nothing: ${error.message}`);
 }
 
 export function log(text) {

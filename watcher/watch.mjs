@@ -10,7 +10,7 @@ import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { act, trackFailure } from './act.mjs';
 import { decide } from './decide.mjs';
-import { log, notify, openState, runCommand } from './machine.mjs';
+import { log, notify, openState, runCommand, tellStopped } from './machine.mjs';
 
 const run = async (tool, args, cwd) =>
   (await promisify(execFile)(tool, args, { cwd, maxBuffer: 64 * 1024 * 1024, windowsHide: true })).stdout.trim();
@@ -18,7 +18,7 @@ const lines = (text) => text.split('\n').filter(Boolean);
 
 // Files that git ignores and a person writes, or a program fills with data. A copy equal to
 // the main folder's is not work.
-const OWN = ['CLAUDE.local.md', '.env*', '*.db', '*.sqlite*', '*.jks', '*.keystore', '*.pem', 'key.properties'];
+const OWN = ['CLAUDE.local.md', '.env*', '*.db', '*.sqlite*', '*.jks', '*.keystore', '*.pem', '*.p12', '*.pfx', 'key.properties', 'google-services.json', 'GoogleService-Info.plist'];
 const GENERATED = ['node_modules', 'build', 'dist', '.dart_tool', '.next', '.venv', 'target'];
 async function ownFiles(path, main) {
   const where = [...OWN.map((f) => `:(glob)**/${f}`), ...GENERATED.map((d) => `:(exclude,glob)**/${d}/**`)];
@@ -28,6 +28,7 @@ async function ownFiles(path, main) {
 
 async function readWorktrees(path) {
   const blocks = (await run('git', ['worktree', 'list', '--porcelain'], path)).split('\n\n');
+  const main = blocks[0].split('\n')[0].slice('worktree '.length); // git lists it first
   return Promise.all(
     blocks.map(async (block, index) => {
       const value = (key) => block.split('\n').find((l) => l.startsWith(`${key} `))?.slice(key.length + 1);
@@ -42,7 +43,7 @@ async function readWorktrees(path) {
       // Notes that the skills leave for a later branch are ignored by git, and live only here.
       const notes = join(worktree.path, '.rr');
       const kept = existsSync(notes) ? readdirSync(notes).filter((f) => !['.gitignore', 'handoff.md'].includes(f)) : [];
-      worktree.unsaved = [...new Set([...lines(changed).map((l) => l.split('\t')[2]), ...lines(untracked), ...kept.map((f) => `.rr/${f}`), ...(await ownFiles(worktree.path, path))])];
+      worktree.unsaved = [...new Set([...lines(changed).map((l) => l.split('\t')[2]), ...lines(untracked), ...kept.map((f) => `.rr/${f}`), ...(await ownFiles(worktree.path, main))])];
       return worktree;
     }),
   );
@@ -110,8 +111,7 @@ if (!paths.length || paths.some((p) => p.startsWith('-'))) {
 if (real) {
   process.on('uncaughtException', (error) => {
     console.error(error);
-    log(`stopped: ${error.stack}`);
-    notify('rr-watcher', `It stopped and did nothing: ${error.message}`);
+    tellStopped(error);
     process.exit(1);
   });
 }

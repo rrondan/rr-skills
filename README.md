@@ -178,10 +178,12 @@ powershell -ExecutionPolicy Bypass -File watcher\schedule.ps1 -Remove
   the agent may be running.
 - It needs Orca open. While it is closed, the work waits.
 - The agents it starts ask for permissions in Orca like any other. Nobody answers for you.
-- It tells you with a notification of Windows, once for each thing. Its memory and its log are in
-  `%LOCALAPPDATA%\rr-watcher`.
+- It tells you with a notification of Windows, once for each thing, that stays until you close it. Its memory and its log
+  are in `%LOCALAPPDATA%\rr-watcher`.
+- `schedule.ps1` copies the watcher there, so that changing the branch of this folder does not change what runs. After an
+  update, run it again.
 - Deleting a worktree also deletes the files that git ignores. It stops and tells you when one of these is there and is not
-  equal to the main folder's: `CLAUDE.local.md`, `.env*`, local databases, signing keys, and the notes in `.rr/`. **Any
+  equal to the main folder's: `CLAUDE.local.md`, `.env*`, local databases, signing keys, the files of Firebase, and the notes in `.rr/`. **Any
   other ignored file is lost.**
 - Orca closes the chats of a worktree that it deletes.
 
