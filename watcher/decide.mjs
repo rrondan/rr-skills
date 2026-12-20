@@ -5,6 +5,7 @@
 
 const AUDIT = 'audit-pr';
 const MAX_AUDITS = 2;
+const CI_MAY_COME = 10; // minutes
 
 export function ciState(checks) {
   const states = checks
@@ -65,6 +66,8 @@ function forPull(pr, facts) {
   const ci = ciState(pr.checks);
   if (ci === 'fail') return notice('its CI fails');
   if (ci === 'pending') return null;
+  // Just after a push there are no checks yet, and that looks like a repository with no CI.
+  if (ci === 'none' && pr.quietMinutes < CI_MAY_COME) return null;
   if (pr.audits >= MAX_AUDITS) return notice(`it was already audited ${pr.audits} times: run /rr-dev:audit-pr ${pr.number} yourself if you want another`);
   return { kind: 'audit', key: `audit #${pr.number} ${pr.commit}`, what: `PR #${pr.number}: its CI finished, start the audit`, commands: [agent(path ?? repo.path, `/rr-dev:audit-pr ${pr.number}`)] };
 }

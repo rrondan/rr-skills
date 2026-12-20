@@ -16,12 +16,15 @@ const run = async (tool, args, cwd) =>
   (await promisify(execFile)(tool, args, { cwd, maxBuffer: 64 * 1024 * 1024, windowsHide: true })).stdout.trim();
 const lines = (text) => text.split('\n').filter(Boolean);
 
-// Files that git ignores and a person writes. A copy equal to the main folder's is not work.
-const ownFiles = (path, main) =>
-  readdirSync(path)
-    .filter((f) => f === 'CLAUDE.local.md' || f.startsWith('.env'))
-    .filter((f) => statSync(join(path, f)).isFile())
-    .filter((f) => !existsSync(join(main, f)) || !readFileSync(join(path, f)).equals(readFileSync(join(main, f))));
+// Files that git ignores and a person writes, or a program fills with data. A copy equal to
+// the main folder's is not work.
+const OWN = ['CLAUDE.local.md', '.env*', '*.db', '*.sqlite*', '*.jks', '*.keystore', '*.pem', 'key.properties'];
+const GENERATED = ['node_modules', 'build', 'dist', '.dart_tool', '.next', '.venv', 'target'];
+async function ownFiles(path, main) {
+  const where = [...OWN.map((f) => `:(glob)**/${f}`), ...GENERATED.map((d) => `:(exclude,glob)**/${d}/**`)];
+  const found = lines(await run('git', ['-c', 'core.quotePath=false', 'ls-files', '--others', '--ignored', '--exclude-standard', '--', ...where], path));
+  return found.filter((f) => !existsSync(join(main, f)) || !readFileSync(join(path, f)).equals(readFileSync(join(main, f))));
+}
 
 async function readWorktrees(path) {
   const blocks = (await run('git', ['worktree', 'list', '--porcelain'], path)).split('\n\n');
@@ -39,7 +42,7 @@ async function readWorktrees(path) {
       // Notes that the skills leave for a later branch are ignored by git, and live only here.
       const notes = join(worktree.path, '.rr');
       const kept = existsSync(notes) ? readdirSync(notes).filter((f) => !['.gitignore', 'handoff.md'].includes(f)) : [];
-      worktree.unsaved = [...new Set([...lines(changed).map((l) => l.split('\t')[2]), ...lines(untracked), ...kept.map((f) => `.rr/${f}`), ...ownFiles(worktree.path, path)])];
+      worktree.unsaved = [...new Set([...lines(changed).map((l) => l.split('\t')[2]), ...lines(untracked), ...kept.map((f) => `.rr/${f}`), ...(await ownFiles(worktree.path, path))])];
       return worktree;
     }),
   );
@@ -64,7 +67,7 @@ async function readFacts(path, me) {
   const repo = { path: path.replaceAll('\\', '/'), slug: info.nameWithOwner, defaultBranch: info.defaultBranchRef.name };
   const [issues, open, merged, worktrees, refs, contained] = await Promise.all([
     gh('issue', 'list', '--state', 'open', '--limit', '200', '--json', 'number,body,author,labels'),
-    gh('pr', 'list', '--state', 'open', '--limit', '50', '--json', 'number,author,headRefName,headRefOid,isDraft,isCrossRepository,mergeable,comments,statusCheckRollup'),
+    gh('pr', 'list', '--state', 'open', '--limit', '50', '--json', 'number,author,headRefName,headRefOid,isDraft,isCrossRepository,mergeable,comments,statusCheckRollup,updatedAt'),
     gh('pr', 'list', '--state', 'merged', '--limit', '50', '--json', 'number,author,headRefName,headRefOid,isCrossRepository'),
     readWorktrees(path),
     run('git', ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads'], path),
@@ -86,6 +89,7 @@ async function readFacts(path, me) {
       fork: p.isCrossRepository,
       mergeable: p.mergeable,
       checks: p.statusCheckRollup ?? [],
+      quietMinutes: (Date.now() - Date.parse(p.updatedAt)) / 60000,
       audits: p.comments.filter((c) => c.author?.login === me && /^## audit-pr: /m.test(c.body)).length,
     })),
     mergedPulls: merged.map((p) => ({ number: p.number, author: p.author.login, branch: p.headRefName, commit: p.headRefOid, fork: p.isCrossRepository })),
@@ -116,7 +120,8 @@ if (real && !state) {
   console.log('Another run has not finished.');
   process.exit(0);
 }
-const quote = (word) => (/^[\w./:@=-]+$/.test(word) ? word : `"${word}"`);
+// Single quotes: the name of a branch may hold $( ) or a backtick, and somebody may paste this.
+const quote = (word) => (/^[\w./:@=-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 const show = (command) => command.map(quote).join(' ');
 const orcaReady = async () => {
   try {

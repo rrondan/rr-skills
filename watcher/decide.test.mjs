@@ -5,7 +5,7 @@ import { ciState, decide } from './decide.mjs';
 const pass = { name: 'CI', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const audit = (state) => ({ context: 'audit-pr', state });
 const issue = (number, labels, more = {}) => ({ number, labels, author: 'me', body: '', ...more });
-const pull = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', draft: false, fork: false, mergeable: 'MERGEABLE', commit: 'c1', checks: [pass], audits: 0, ...more });
+const pull = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', draft: false, fork: false, mergeable: 'MERGEABLE', commit: 'c1', checks: [pass], audits: 0, quietMinutes: 60, ...more });
 const merged = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', commit: 'c1', fork: false, ...more });
 const tree = (more = {}) => ({ path: 'C:/x/orca/workspaces/r/issue-1', branch: 'fix/a', main: false, unsaved: [], ...more });
 const plan = (more) =>
@@ -60,6 +60,7 @@ test('one issue at a time, the oldest first', () => {
 test('a pull request is audited only when its CI finished well', () => {
   assert.equal(one({ openPulls: [pull()] }).kind, 'audit');
   assert.equal(one({ openPulls: [pull({ checks: [] })] }).kind, 'audit');
+  assert.deepEqual(plan({ openPulls: [pull({ checks: [], quietMinutes: 1 })] }), []);
   assert.deepEqual(plan({ openPulls: [pull({ checks: [{ name: 'CI', status: 'QUEUED' }] })] }), []);
   assert.equal(one({ openPulls: [pull({ checks: [{ name: 'CI', status: 'COMPLETED', conclusion: 'FAILURE' }] })] }).kind, 'notice');
 });
