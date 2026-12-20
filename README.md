@@ -91,6 +91,9 @@ last commit, even by its own author.
 - **Five suggestions at most**, each with what goes wrong if it is not taken.
 - **It does not repeat itself.** A suggestion you already answered stays out unless its code changed. An
   answer never closes a blocking finding.
+- **What waits is not lost.** With nothing blocking, it proposes an issue for the suggestions worth keeping, and
+  a single one for those about documents. After your yes it creates them and links them in the pull request. The
+  audit still counts, and no issue starts until you choose it.
 - **Honest limits.** The verdict says what was not read, not run and not verified. Code that nobody read
   stops the verdict until somebody reads it.
 
@@ -109,7 +112,7 @@ runs the verification commands, reviews its own fixes, and answers in the pull r
 - **It does not stretch a pull request that passed.** With nothing blocking, it recommends merging first
   and leaving the suggestions for the next change that touches those files.
 - **What waits is written down.** The suggestions left for later go to the place where the project keeps
-  its debt, or you get the entry ready for the next branch.
+  its debt. If nothing was fixed, they go to issues, after your yes.
 - **It reviews its fixes before publishing.** The audit's two reviewers read only the new commits, cold.
   A blocking mistake of its own fix is fixed then, in private, two reviews at most; one that needs a
   decision or goes beyond the plan comes back to you first. It saves an audit round.

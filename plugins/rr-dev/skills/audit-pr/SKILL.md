@@ -141,7 +141,49 @@ bash "${CLAUDE_SKILL_DIR}/scripts/publish-verdict.sh" "<dir>" <number of blockin
 - With `--dry-run` among the arguments, pass `--dry-run` to the script as its first argument.
 - If the script refuses, fix the cause it names. Never publish with `gh` by hand.
 
-End by showing the result, the blocking findings in one line each, and the link to the comment.
+Then show the result, the blocking findings in one line each, and the link to the comment.
+
+## 7. Keep the suggestions
+
+A suggestion that stays only in a comment is lost after the merge. Skip this step with `--dry-run`, with no
+suggestions, or with a blocking finding: `fix-pr` answers them all then.
+
+1. **Check each suggestion in the code** of `<dir>/head`, as you did with the blocking claims. One that does
+   not hold gets no issue: say why.
+2. **Look for it in the open issues** (`gh issue list --state open --limit 100`). One that is there is linked,
+   not created again.
+3. **Show the issues you propose**, and say which suggestions you would let go and why. Suggestions about code
+   that one change would fix go in one issue, and unrelated ones apart. All those about documents go in a single
+   issue. For each one give the title, the labels and one line. If the repository is public, say that the issues will be too.
+4. **Ask, and wait for the answer.** Create nothing before a clear yes. Say that the merge does not have to wait:
+   neither an issue nor a comment changes the commit, so the audit still counts.
+
+After the yes, create each issue with `gh issue create --body-file <file>`, in the language the repository's
+issues use:
+
+- The pull request and the number of the suggestion, what goes wrong and for whom, where (`path:line` and the
+  commit), what is expected, and the test that would prove it. Say what you read in the code and did not see
+  in the app.
+- Your own words, with no secret and no real data. A weakness that somebody could use is never described in a
+  public issue: tell the user, and let them decide where it goes.
+- The labels that fit, only those the repository already has (`gh label list`): `quick-change` if it is small
+  as that skill defines it, `spec` if it is not, `needs-owner` if it waits for a decision of the owner.
+- Do not assign it and do not move it on the board. It waits until the user chooses it.
+
+Then answer in the pull request with `gh pr comment <PR number> --body-file <file>`. The yes covers this comment
+if you said so when you asked. Keep the first line as it is: the next audit finds the answers by it.
+
+```markdown
+## Answer to the audit of `<audited commit>`
+
+| Finding | Answer | Commit |
+|---|---|---|
+| S1 | Holds. Left for after the merge: #<issue> | |
+| S2 | Not taken: <reason> | |
+```
+
+Every suggestion gets one row, in the order of the verdict. End with the links to the issues and the comment.
+If the user wants a suggestion fixed in this pull request instead, that is `/rr-dev:fix-pr`.
 
 ## Hand off
 
