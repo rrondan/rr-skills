@@ -41,7 +41,10 @@ export async function act(repo, actions, { state, run, notify, orcaReady, say, s
     } catch (error) {
       const why = (error.stderr?.trim() || error.message).split('\n')[0];
       say(`failed: ${show(current)}: ${why}`);
-      const next = action.kind === 'clean' ? 'It will be tried again: if a chat or a terminal is open in that folder, close it.' : 'It will not be tried again: look in Orca, and start it yourself.';
+      let next = 'It will not be tried again: look in Orca, and start it yourself.';
+      if (action.kind === 'clean') next = 'It will be tried again: if a chat or a terminal is open in that folder, close it.';
+      // A start moves the issue first. Until that works, the issue is still waiting.
+      if (action.kind === 'start' && current === action.commands[0]) next = 'It will be tried again.';
       tell(`Failed: ${action.what}. ${next}`);
     }
   }
@@ -49,8 +52,8 @@ export async function act(repo, actions, { state, run, notify, orcaReady, say, s
   state.save();
 }
 
-export function trackFailure(path, failed, { state, notify }) {
-  state.failures[path] = failed ? (state.failures[path] ?? 0) + 1 : 0;
-  if (state.failures[path] === FAILED_READS) notify(path, 'It has not been possible to read it for a while: check the connection and "gh auth status".');
+export function trackFailure(path, why, { state, notify }) {
+  state.failures[path] = why ? (state.failures[path] ?? 0) + 1 : 0;
+  if (state.failures[path] === FAILED_READS) notify(path, `It has not been possible to read it for half an hour: ${why.split('\n')[0]}`);
   state.save();
 }

@@ -159,7 +159,7 @@ It is not part of the plugin, and it needs Node, `gh` and Orca.
 
 | It sees | It does |
 |---|---|
-| Your issue with the label `ready`, and `quick-change` or `spec` | Start that skill in a new worktree, one issue at a time |
+| Your issue in the column **Todo** of the repository's board, with the label `quick-change` or `spec` | Move it to **In progress** and start that skill in a new worktree. One at a time: the next one waits while another is in In progress or In review |
 | Your pull request with its CI finished and no audit of its last commit | Start `audit-pr`, twice at most for each pull request |
 | An audit that blocks | Start `fix-pr`, which asks before changing anything |
 | An audit that does not block | Tell you that you can merge. It never merges |
@@ -176,6 +176,11 @@ powershell -ExecutionPolicy Bypass -File watcher\schedule.ps1 -Remove
 
 - Each audit and each fix starts **once for each commit**. If one fails to start it tells you and does not try again, because
   the agent may be running.
+- **Moving an issue to Todo starts it.** GitHub also moves it there when you assign a person to an issue of the Backlog. It
+  moves it to In review when a pull request is linked, and to Done when it closes.
+- The board of issues is in public preview in GitHub. If its columns cannot be read, no issue starts, it tells you, and the
+  rest goes on.
+- It runs on Windows and Linux; the notifications and `schedule.ps1` are only for Windows.
 - It needs Orca open. While it is closed, the work waits.
 - The agents it starts ask for permissions in Orca like any other. Nobody answers for you.
 - It tells you with a notification of Windows, once for each thing, that stays until you close it. Its memory and its log

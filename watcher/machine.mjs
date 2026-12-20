@@ -1,8 +1,10 @@
 // What the real mode needs from this computer: its memory, its log, the programs and the
 // notifications of Windows.
 import { execFile, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rmdir } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,34 +12,23 @@ import { promisify } from 'node:util';
 
 const home = process.env.RR_WATCHER_HOME ?? join(process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'state'), 'rr-watcher');
 const stopped = join(home, 'stopped');
-const DAY = 24 * 60 * 60 * 1000;
-
-// Windows ends a run that takes too long without letting it delete its lock. After a day the
-// number may belong to another program.
-function abandoned(lock) {
-  if (Date.now() - statSync(lock).mtimeMs > DAY) return true;
-  const pid = Number(readFileSync(lock, 'utf8'));
-  if (!pid) return false; // it is being written
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (error) {
-    return error.code === 'ESRCH';
-  }
+// One run at a time. The system frees this name when the run ends, also when it is killed, so
+// there is never an abandoned lock. Returns false when another run has it.
+function takeTurn() {
+  const id = createHash('sha256').update(home).digest('hex').slice(0, 16);
+  const name = { win32: `\\\\.\\pipe\\rr-watcher-${id}`, linux: `\0rr-watcher-${id}` }[process.platform];
+  if (!name) throw new Error('the real mode runs on Windows and Linux');
+  return new Promise((resolve, reject) => {
+    const server = createServer((socket) => socket.destroy());
+    server.on('error', (error) => (error.code === 'EADDRINUSE' ? resolve(null) : reject(error)));
+    server.listen(name, () => resolve(server.unref()));
+  });
 }
 
-// One run at a time. Returns null when another one is working.
-export function openState() {
+export async function openState() {
   mkdirSync(home, { recursive: true });
-  const lock = join(home, 'lock');
-  if (existsSync(lock) && abandoned(lock)) rmSync(lock);
-  try {
-    writeFileSync(lock, `${process.pid}`, { flag: 'wx' });
-  } catch (error) {
-    if (error.code === 'EEXIST') return null;
-    throw error;
-  }
-  process.on('exit', () => rmSync(lock, { force: true }));
+  const turn = await takeTurn();
+  if (!turn) return null;
 
   // A memory that cannot be read stops the run: without it, every audit would start again.
   const file = join(home, 'state.json');
@@ -51,7 +42,7 @@ export function openState() {
     },
     close() {
       rmSync(stopped, { force: true });
-      rmSync(lock, { force: true });
+      return new Promise((resolve) => turn.close(resolve));
     },
   };
 }
