@@ -142,7 +142,7 @@ Answer in the audited pull request with `gh pr comment <PR number> --body-file <
 | B1 | Fixed: <what changed>. Test: <name>, fails without the fix | `<commit>` |
 | S2 | Does not hold: <evidence> | |
 | S3 | Not taken: <reason> | |
-| S4 | Holds. Left for after the merge | |
+| S4 | Holds. Left for after the merge: #<issue> | |
 
 Found by a review of these fixes before publishing: <each blocking problem fixed in step 6, with its commit, or leave this line out>
 
@@ -153,8 +153,10 @@ Every finding of the verdict gets one row, including the ones left out. Number t
 the order of the verdict.
 
 **With no fixes, the suggestions that wait are not recorded yet**, and a commit here would cost another
-audit. Give the user the entry for the repository's debt, ready to paste, and say that the first commit
-of the next branch adds it.
+audit. Offer to create their issues before the answer, as step 7 of
+`${CLAUDE_PLUGIN_ROOT}/skills/audit-pr/SKILL.md` says, and link them in it. One that an earlier answer already
+links has its issue. If the user wants no issues, give the entry for the repository's debt, ready to paste, and
+say that the first commit of the next branch adds it.
 
 If there were fixes, end by telling the user to run `/rr-dev:audit-pr` on the pull request that has them,
 once its CI finishes. If there were none, say that the audit still counts.
