@@ -1,0 +1,141 @@
+// Decides what comes next for one repository. It reads nothing and changes nothing: the
+// same facts always give the same actions. Each action has `what`, for a person, and
+// `commands`; one with no commands is only a notice.
+
+const AUDIT = 'audit-pr';
+const MAX_AUDITS = 2;
+
+export function ciState(checks) {
+  const states = checks
+    .filter((c) => (c.name ?? c.context) !== AUDIT)
+    .map((c) => {
+      if (c.status && c.status !== 'COMPLETED') return 'pending';
+      const result = c.conclusion || c.state;
+      if (['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(result)) return 'pass';
+      // audit-pr waits for a cancelled check too.
+      if (['PENDING', 'EXPECTED', 'CANCELLED', 'STALE'].includes(result)) return 'pending';
+      return 'fail';
+    });
+  if (states.includes('fail')) return 'fail';
+  if (states.includes('pending')) return 'pending';
+  return states.length ? 'pass' : 'none';
+}
+
+const quote = (text) => `"${text}"`;
+const agent = (path, prompt) =>
+  `orca agent launch --agent claude --worktree ${quote(`path:${path}`)} --prompt ${quote(prompt)}`;
+
+function forIssue(issue, repo) {
+  const labels = issue.labels;
+  const notice = (what) => ({ kind: 'notice', what: `#${issue.number}: ${what}`, commands: [] });
+  if (labels.includes('needs-owner')) return notice('it is "ready" and also waits for you ("needs-owner"): remove one of the two labels');
+  const spec = labels.includes('spec');
+  if (spec === labels.includes('quick-change')) return notice('it is "ready" and needs exactly one of the labels "spec" and "quick-change"');
+
+  let prompt = `/rr-dev:quick-change ${issue.number}`;
+  if (spec) {
+    const name = /\/rr-dev:write-spec ([a-z0-9]+(?:-[a-z0-9]+)*)/.exec(issue.body)?.[1];
+    if (!name) return notice('its text does not name the spec: add "/rr-dev:write-spec <feature>"');
+    prompt = `/rr-dev:write-spec ${name}`;
+  }
+  return {
+    kind: 'start',
+    what: `#${issue.number} is ready: start ${prompt}`,
+    commands: [
+      `gh issue edit ${issue.number} -R ${repo.slug} --add-label in-progress --remove-label ready`,
+      `orca worktree create --repo ${quote(`path:${repo.path}`)} --name issue-${issue.number} --issue ${issue.number} --no-parent ` +
+        `--base-branch origin/${repo.defaultBranch} --setup run --agent claude --prompt ${quote(prompt)}`,
+    ],
+  };
+}
+
+function forPull(pr, facts) {
+  const { repo, worktrees } = facts;
+  const notice = (what) => ({ kind: 'notice', what: `PR #${pr.number}: ${what}`, commands: [] });
+  const path = worktrees.find((w) => w.branch === pr.branch)?.path;
+  const audit = pr.checks.find((c) => c.context === AUDIT)?.state;
+
+  if (pr.mergeable === 'CONFLICTING') return notice(`it has conflicts with ${repo.defaultBranch}`);
+  if (audit === 'SUCCESS') return notice('the audit of its last commit does not block: you can merge it');
+  if (audit === 'FAILURE' || audit === 'ERROR') {
+    if (!path) return notice(`the audit blocks, and no worktree has its branch: run /rr-dev:fix-pr ${pr.number} on it`);
+    return { kind: 'fix', what: `PR #${pr.number}: the audit blocks, start fix-pr, which asks before changing anything`, commands: [agent(path, `/rr-dev:fix-pr ${pr.number}`)] };
+  }
+  const ci = ciState(pr.checks);
+  if (ci === 'fail') return notice('its CI fails');
+  if (ci === 'pending') return null;
+  if (pr.audits >= MAX_AUDITS) return notice(`it was already audited ${pr.audits} times: run /rr-dev:audit-pr ${pr.number} yourself if you want another`);
+  return { kind: 'audit', what: `PR #${pr.number}: its CI finished, start the audit`, commands: [agent(path ?? repo.path, `/rr-dev:audit-pr ${pr.number}`)] };
+}
+
+function forMerged(pr, facts) {
+  const { repo, branches, worktrees, openPulls } = facts;
+  const local = branches.find((b) => b.name === pr.branch);
+  if (!local || pr.branch === repo.defaultBranch || openPulls.some((p) => p.branch === pr.branch)) return null;
+  const notice = (what) => ({ kind: 'notice', what: `PR #${pr.number} is merged, but ${what}`, commands: [] });
+  if (local.commit !== pr.commit) return notice(`the local branch ${pr.branch} is not at its last commit: look at it before deleting it`);
+
+  const commands = [];
+  const worktree = worktrees.find((w) => w.branch === pr.branch);
+  if (worktree) {
+    if (worktree.main) return notice(`the main folder is still on ${pr.branch}: switch it to ${repo.defaultBranch}`);
+    if (worktree.unsaved.length) return notice(`its worktree has unsaved work (${worktree.unsaved.join(', ')}): ${worktree.path}`);
+    // Nothing unsaved was found, so --force only drops line endings and ignored files.
+    commands.push(
+      worktree.path.includes('/orca/workspaces/')
+        ? `orca worktree rm --worktree ${quote(`path:${worktree.path}`)} --force`
+        : `git -C ${quote(repo.path)} worktree remove --force ${quote(worktree.path)}`,
+    );
+  }
+  commands.push(`git -C ${quote(repo.path)} branch -D ${pr.branch}`);
+  return { kind: 'clean', what: `PR #${pr.number} is merged: delete ${worktree ? 'its worktree and ' : ''}the local branch ${pr.branch}`, commands };
+}
+
+// Orca makes a branch with the worktree of an issue, and the skill makes its own.
+function forLeftover(branch, facts) {
+  const number = Number(/(?:^|\/)issue-(\d+)$/.exec(branch.name)?.[1]);
+  if (!number || !branch.merged) return null;
+  if (facts.openIssues.some((i) => i.number === number)) return null;
+  if (facts.worktrees.some((w) => w.branch === branch.name)) return null;
+  return {
+    kind: 'clean',
+    what: `#${number} is closed: delete the empty branch ${branch.name} that Orca made`,
+    commands: [`git -C ${quote(facts.repo.path)} branch -d ${branch.name}`],
+  };
+}
+
+// Windows does not delete a folder that a program has open: git forgets the worktree, and
+// its empty folder stays.
+const forEmptyFolder = (path) => ({
+  kind: 'clean',
+  what: 'an empty folder was left by a deleted worktree: if it cannot be deleted, close the chat or terminal open in it',
+  commands: [`rmdir ${quote(path)}`],
+});
+
+export function decide(facts) {
+  const { me, openIssues, openPulls, mergedPulls, branches, emptyFolders } = facts;
+  const mine = (item) => item.author === me;
+  const actions = [];
+
+  for (const pr of openPulls.filter((p) => mine(p) && !p.fork && !p.draft)) actions.push(forPull(pr, facts));
+  for (const pr of mergedPulls.filter((p) => mine(p) && !p.fork)) actions.push(forMerged(pr, facts));
+  for (const branch of branches) actions.push(forLeftover(branch, facts));
+  for (const path of emptyFolders) actions.push(forEmptyFolder(path));
+
+  const ready = openIssues.filter((i) => i.labels.includes('ready')).sort((a, b) => a.number - b.number);
+  for (const issue of ready.filter((i) => !mine(i))) {
+    actions.push({ kind: 'notice', what: `#${issue.number} is "ready", but ${issue.author} wrote it: start it yourself if you agree with it`, commands: [] });
+  }
+  const busy = openIssues.find((i) => i.labels.includes('in-progress'));
+  const mineReady = ready.filter(mine);
+  if (busy) {
+    if (mineReady.length) actions.push({ kind: 'notice', what: `${mineReady.map((i) => `#${i.number}`).join(', ')} ready, waiting for #${busy.number} to finish`, commands: [] });
+  } else {
+    for (const issue of mineReady) {
+      const action = forIssue(issue, facts.repo);
+      actions.push(action);
+      if (action.kind === 'start') break; // one at a time
+    }
+  }
+  return actions.filter(Boolean);
+}

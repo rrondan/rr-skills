@@ -147,6 +147,25 @@ between steps loses nothing that git and GitHub do not already keep. The note is
 and the repository differ, the repository is right. A note tracked in git, or whose branch is gone,
 is not shown.
 
+## The watcher (simulation)
+
+```bash
+node watcher/watch.mjs <path of a repository>...
+```
+
+Reads GitHub and the local branches, and says what comes next. **It only prints the commands; it runs none.** It is
+not part of the plugin, it starts no agent by itself, and it needs Node, `gh` and Orca.
+
+| It sees | It would |
+|---|---|
+| Your issue with the label `ready`, and `quick-change` or `spec` | Start that skill in a new worktree, one issue at a time |
+| Your pull request with its CI finished and no audit of its last commit | Start `audit-pr`, twice at most for each pull request |
+| An audit that blocks | Start `fix-pr`, which asks before changing anything |
+| An audit that does not block | Tell you that you can merge. It never merges |
+| A CI that fails, a conflict, an issue of somebody else | Tell you |
+| A merged pull request | Delete its local branch and worktree, only if the branch is at the merged commit and nothing is unsaved |
+| An empty folder left by a deleted worktree, because a program had it open | Delete it |
+
 ## Install
 
 Needs `git`, [`gh`](https://cli.github.com) with a session, and Bash (Git Bash on Windows).
