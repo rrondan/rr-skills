@@ -30,6 +30,10 @@ read every one of them.
 
 If the name of the feature and the plan are not enough to know what is wanted, ask once, briefly.
 
+If what is wanted meets the five conditions of step 2 of
+`${CLAUDE_PLUGIN_ROOT}/skills/quick-change/SKILL.md`, say that it needs no spec, recommend
+`/rr-dev:quick-change`, and let the user choose.
+
 ## 2. Draft
 
 Write the draft in your scratchpad, following [templates/spec.md](templates/spec.md), in the language

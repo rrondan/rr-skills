@@ -8,7 +8,7 @@
     {
       "name": "rr-dev",
       "source": "./plugins/rr-dev",
-      "description": "Write and build a spec, test the feature in the real app, audit the pull request and publish the verdict as a merge gate, and fix what it found"
+      "description": "Write and build a spec, test the feature in the real app, audit the pull request and publish the verdict as a merge gate, and fix what it found. Small changes go without a spec"
     }
   ]
 }
