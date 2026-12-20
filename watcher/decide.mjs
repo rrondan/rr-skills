@@ -104,14 +104,23 @@ function forLeftover(branch, facts) {
   };
 }
 
+// Windows does not delete a folder that a program has open: git forgets the worktree, and
+// its empty folder stays.
+const forEmptyFolder = (path) => ({
+  kind: 'clean',
+  what: 'an empty folder was left by a deleted worktree: if it cannot be deleted, close the chat or terminal open in it',
+  commands: [`rmdir ${quote(path)}`],
+});
+
 export function decide(facts) {
-  const { me, openIssues, openPulls, mergedPulls, branches } = facts;
+  const { me, openIssues, openPulls, mergedPulls, branches, emptyFolders } = facts;
   const mine = (item) => item.author === me;
   const actions = [];
 
   for (const pr of openPulls.filter((p) => mine(p) && !p.fork && !p.draft)) actions.push(forPull(pr, facts));
   for (const pr of mergedPulls.filter((p) => mine(p) && !p.fork)) actions.push(forMerged(pr, facts));
   for (const branch of branches) actions.push(forLeftover(branch, facts));
+  for (const path of emptyFolders) actions.push(forEmptyFolder(path));
 
   const ready = openIssues.filter((i) => i.labels.includes('ready')).sort((a, b) => a.number - b.number);
   for (const issue of ready.filter((i) => !mine(i))) {

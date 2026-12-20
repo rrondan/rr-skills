@@ -9,7 +9,7 @@ const pull = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', draft: 
 const merged = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', commit: 'c1', fork: false, ...more });
 const tree = (more = {}) => ({ path: 'C:/x/orca/workspaces/r/issue-1', branch: 'fix/a', main: false, unsaved: [], ...more });
 const plan = (more) =>
-  decide({ me: 'me', repo: { path: 'E:/r', slug: 'me/r', defaultBranch: 'main' }, openIssues: [], openPulls: [], mergedPulls: [], branches: [], worktrees: [], ...more });
+  decide({ me: 'me', repo: { path: 'E:/r', slug: 'me/r', defaultBranch: 'main' }, openIssues: [], openPulls: [], mergedPulls: [], branches: [], worktrees: [], emptyFolders: [], ...more });
 const one = (more) => {
   const actions = plan(more);
   assert.equal(actions.length, 1, JSON.stringify(actions));
@@ -110,4 +110,8 @@ test("Orca's own branch goes only when its issue is closed, it holds nothing and
   assert.deepEqual(plan({ branches, openIssues: [issue(5, [])] }), []);
   assert.deepEqual(plan({ branches, worktrees: [tree({ branch: 'me/issue-5' })] }), []);
   assert.deepEqual(plan({ branches: [{ ...branches[0], merged: false }] }), []);
+});
+
+test('an empty folder that a worktree left is deleted with a command that only takes empty ones', () => {
+  assert.deepEqual(one({ emptyFolders: ['E:/r-a'] }).commands, ['rmdir "E:/r-a"']);
 });

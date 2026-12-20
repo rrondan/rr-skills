@@ -4,8 +4,9 @@
 //
 //   node watcher/watch.mjs <path of a repository>...
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { decide } from './decide.mjs';
 
@@ -35,6 +36,18 @@ async function readWorktrees(path) {
   );
 }
 
+// Where worktrees live: next to the repository, as <repository>-<name>, and in Orca's folder.
+// A new folder is left alone: a worktree may be on its way into it.
+function readEmptyFolders(path, worktrees) {
+  const name = basename(path);
+  const inside = (folder, keep) => (existsSync(folder) ? readdirSync(folder, { withFileTypes: true }) : []).filter((e) => e.isDirectory() && keep(e.name)).map((e) => join(folder, e.name));
+  const known = new Set(worktrees.map((w) => w.path.toLowerCase()));
+  return [...inside(dirname(path), (n) => n.startsWith(`${name}-`)), ...inside(join(homedir(), 'orca', 'workspaces', name), () => true)]
+    .filter((folder) => readdirSync(folder).length === 0 && Date.now() - statSync(folder).mtimeMs > 10 * 60 * 1000)
+    .map((folder) => folder.replaceAll('\\', '/'))
+    .filter((folder) => !known.has(folder.toLowerCase()));
+}
+
 async function readFacts(path, me) {
   const gh = async (...args) => JSON.parse(await run('gh', args, path));
   await run('git', ['fetch', '--quiet', '--prune'], path);
@@ -53,6 +66,7 @@ async function readFacts(path, me) {
     me,
     repo,
     worktrees,
+    emptyFolders: readEmptyFolders(path, worktrees),
     openIssues: issues.map((i) => ({ number: i.number, body: i.body, author: i.author.login, labels: i.labels.map((l) => l.name) })),
     openPulls: open.map((p) => ({
       number: p.number,

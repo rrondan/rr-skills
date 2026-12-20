@@ -164,6 +164,7 @@ not part of the plugin, it starts no agent by itself, and it needs Node, `gh` an
 | An audit that does not block | Tell you that you can merge. It never merges |
 | A CI that fails, a conflict, an issue of somebody else | Tell you |
 | A merged pull request | Delete its local branch and worktree, only if the branch is at the merged commit and nothing is unsaved |
+| An empty folder left by a deleted worktree, because a program had it open | Delete it |
 
 ## Install
 
