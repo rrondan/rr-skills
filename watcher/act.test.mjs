@@ -62,10 +62,10 @@ test('an issue that cannot be moved is not started', async () => {
   assert.match(seen.told[0], /will be tried again/);
 });
 
-test('an issue that moved and did not start is not tried again', async () => {
+test('an issue that moved and did not start says that it holds the queue', async () => {
   const { seen, go } = machine({ fails: ([program]) => program === 'orca' });
   await go(start);
-  assert.match(seen.told[0], /will not be tried again/);
+  assert.match(seen.told[0], /no other one starts.*move it back to Todo/);
 });
 
 test('the branch is kept when its worktree could not be deleted, and it is told once', async () => {

@@ -165,7 +165,7 @@ It is not part of the plugin, and it needs Node, `gh` and Orca.
 | Your issue in the column **Todo** of the repository's board, with the label `quick-change` or `spec` | Move it to **In progress** and start that skill in a new worktree. One at a time: the next one waits while another is in In progress or In review |
 | Your pull request with its CI finished and no audit of its last commit | Start `audit-pr`, twice at most for each pull request |
 | An audit that blocks | Start `fix-pr`, which asks before changing anything |
-| An audit that does not block | Tell you that you can merge. It never merges |
+| An audit that does not block | Tell you that you can merge, and if its suggestions still wait for your answer. It never merges |
 | A CI that fails, a conflict, an issue of somebody else | Tell you |
 | A merged pull request | Delete its local branch and worktree, only if the branch is at the merged commit and nothing is unsaved |
 | An empty folder left by a deleted worktree, because a program had it open | Delete it |
@@ -181,8 +181,8 @@ powershell -ExecutionPolicy Bypass -File watcher\schedule.ps1 -Remove
   the agent may be running.
 - **Moving an issue to Todo starts it.** GitHub also moves it there when you assign a person to an issue of the Backlog. It
   moves it to In review when a pull request is linked, and to Done when it closes.
-- The board of issues is in public preview in GitHub. If its columns cannot be read, no issue starts, it tells you, and the
-  rest goes on.
+- The board of issues is in public preview in GitHub. If its columns cannot be read, or no open issue has one, no issue
+  starts, it tells you, and the rest goes on. The log says why it could not be read.
 - It runs on Windows and Linux; the notifications and `schedule.ps1` are only for Windows.
 - It needs Orca open. While it is closed, the work waits.
 - The agents it starts ask for permissions in Orca like any other. Nobody answers for you.

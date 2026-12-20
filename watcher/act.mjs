@@ -43,8 +43,14 @@ export async function act(repo, actions, { state, run, notify, orcaReady, say, s
       say(`failed: ${show(current)}: ${why}`);
       let next = 'It will not be tried again: look in Orca, and start it yourself.';
       if (action.kind === 'clean') next = 'It will be tried again: if a chat or a terminal is open in that folder, close it.';
-      // A start moves the issue first. Until that works, the issue is still waiting.
-      if (action.kind === 'start' && current === action.commands[0]) next = 'It will be tried again.';
+      // A start moves the issue first. Until that works, the issue is still waiting; after it, the
+      // issue holds the queue.
+      if (action.kind === 'start') {
+        next =
+          current === action.commands[0]
+            ? 'It will be tried again.'
+            : 'The issue is already in In progress, and no other one starts while it is there. Look in Orca: if no chat is working on it, move it back to Todo to try again.';
+      }
       tell(`Failed: ${action.what}. ${next}`);
     }
   }

@@ -28,6 +28,16 @@ export function ciState(checks) {
   return states.length ? 'pass' : 'none';
 }
 
+// How many suggestions of the audit of this commit nobody has answered. The formats are those
+// of audit-pr and fix-pr: a verdict, and a later comment that answers it.
+export function openSuggestions(comments, commit) {
+  const bodies = comments.map((c) => c.replaceAll('\r', ''));
+  const verdict = bodies.findLastIndex((b) => /^## audit-pr: /m.test(b) && b.includes(`- Commit: \`${commit}\``));
+  if (verdict < 0 || bodies.slice(verdict + 1).some((b) => b.startsWith('## Answer to the audit of '))) return 0;
+  const section = bodies[verdict].split(/^## /m).find((s) => s.startsWith('Suggestions\n')) ?? '';
+  return section.match(/^\d+\. /gm)?.length ?? 0;
+}
+
 const agent = (path, prompt) => ['orca', 'agent', 'launch', '--agent', 'claude', '--worktree', `path:${path}`, '--prompt', prompt];
 
 function forIssue(issue, { repo, board }) {
@@ -63,7 +73,10 @@ function forPull(pr, facts) {
   const audit = pr.checks.find((c) => c.context === AUDIT)?.state;
 
   if (pr.mergeable === 'CONFLICTING') return notice(`it has conflicts with ${repo.defaultBranch}`);
-  if (audit === 'SUCCESS') return notice('the audit of its last commit does not block: you can merge it');
+  if (audit === 'SUCCESS') {
+    const open = pr.suggestions ? `. First answer its chat about the suggestions (${pr.suggestions}): merging closes that chat` : '';
+    return notice(`the audit of its last commit does not block: you can merge it${open}`);
+  }
   if (audit === 'FAILURE' || audit === 'ERROR') {
     if (!path) return notice(`the audit blocks, and no worktree has its branch: run /rr-dev:fix-pr ${pr.number} on it`);
     return { kind: 'fix', key: `fix #${pr.number} ${pr.commit}`, what: `PR #${pr.number}: the audit blocks, start fix-pr, which asks before changing anything`, commands: [agent(path, `/rr-dev:fix-pr ${pr.number}`)] };
@@ -132,10 +145,11 @@ export function decide(facts) {
   for (const branch of branches) actions.push(forLeftover(branch, facts));
   for (const path of emptyFolders) actions.push(forEmptyFolder(path));
 
-  if (!facts.board?.[READY] || !facts.board[STARTED]) {
-    const what = `the board of issues cannot be read, or has no columns "${READY}" and "${STARTED}": no issue will start`;
-    return [...actions, { kind: 'notice', what, commands: [] }].filter(Boolean);
-  }
+  let noBoard;
+  if (!facts.board) noBoard = 'the board of issues cannot be read, and the log says why';
+  else if (!facts.board[READY] || !facts.board[STARTED]) noBoard = `the board of issues has no columns "${READY}" and "${STARTED}"`;
+  else if (openIssues.length && openIssues.every((i) => !i.column)) noBoard = 'the board of issues can be read, but no open issue has a column';
+  if (noBoard) return [...actions, { kind: 'notice', what: `${noBoard}: no issue will start`, commands: [] }].filter(Boolean);
   const ready = openIssues.filter((i) => i.column === READY).sort((a, b) => a.number - b.number);
   for (const issue of ready.filter((i) => !mine(i))) {
     actions.push({ kind: 'notice', what: `#${issue.number} is in ${READY}, but ${issue.author} wrote it: start it yourself if you agree with it`, commands: [] });
