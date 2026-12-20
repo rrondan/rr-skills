@@ -147,16 +147,17 @@ between steps loses nothing that git and GitHub do not already keep. The note is
 and the repository differ, the repository is right. A note tracked in git, or whose branch is gone,
 is not shown.
 
-## The watcher (simulation)
+## The watcher
 
 ```bash
-node watcher/watch.mjs <path of a repository>...
+node watcher/watch.mjs <path of a repository>...          # says what it would do, and does nothing
+node watcher/watch.mjs --run <path of a repository>...    # does it, once
 ```
 
-Reads GitHub and the local branches, and says what comes next. **It only prints the commands; it runs none.** It is
-not part of the plugin, it starts no agent by itself, and it needs Node, `gh` and Orca.
+Reads GitHub and the local branches, and says or does what comes next. **Without `--run` it only prints the commands.**
+It is not part of the plugin, and it needs Node, `gh` and Orca.
 
-| It sees | It would |
+| It sees | It does |
 |---|---|
 | Your issue with the label `ready`, and `quick-change` or `spec` | Start that skill in a new worktree, one issue at a time |
 | Your pull request with its CI finished and no audit of its last commit | Start `audit-pr`, twice at most for each pull request |
@@ -165,6 +166,23 @@ not part of the plugin, it starts no agent by itself, and it needs Node, `gh` an
 | A CI that fails, a conflict, an issue of somebody else | Tell you |
 | A merged pull request | Delete its local branch and worktree, only if the branch is at the merged commit and nothing is unsaved |
 | An empty folder left by a deleted worktree, because a program had it open | Delete it |
+
+To run it every five minutes on Windows, only for the repositories you name, and to stop it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File watcher\schedule.ps1 E:\path\of\a\repository
+powershell -ExecutionPolicy Bypass -File watcher\schedule.ps1 -Remove
+```
+
+- Each audit and each fix starts **once for each commit**. If one fails to start it tells you and does not try again, because
+  the agent may be running.
+- It needs Orca open. While it is closed, the work waits.
+- The agents it starts ask for permissions in Orca like any other. Nobody answers for you.
+- It tells you with a notification of Windows, once for each thing. Its memory and its log are in
+  `%LOCALAPPDATA%\rr-watcher`.
+- Deleting a worktree also deletes its ignored files. It looks for your own ones first: `CLAUDE.local.md`, `.env*` and the
+  notes in `.rr/`. Any other ignored file is lost.
+- Orca closes the chats of a worktree that it deletes.
 
 ## Install
 

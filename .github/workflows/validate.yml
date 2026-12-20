@@ -31,7 +31,7 @@ jobs:
         run: shellcheck plugins/rr-dev/skills/*/scripts/*.sh plugins/rr-dev/hooks/*.sh
 
       - name: Test the watcher
-        run: node --test watcher/decide.test.mjs
+        run: node --test watcher/*.test.mjs
 
       # The plugin must not know about any machine.
       - name: Check for machine paths

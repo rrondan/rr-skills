@@ -1,18 +1,27 @@
 #!/usr/bin/env node
 // Says what comes next in each repository: what to start, audit, fix or clean.
-// Simulation only: it prints the commands and runs none of them.
+// Without --run it is a simulation: it prints the commands and runs none of them.
 //
-//   node watcher/watch.mjs <path of a repository>...
+//   node watcher/watch.mjs [--run] <path of a repository>...
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { act, trackFailure } from './act.mjs';
 import { decide } from './decide.mjs';
+import { log, notify, openState, runCommand } from './machine.mjs';
 
 const run = async (tool, args, cwd) =>
   (await promisify(execFile)(tool, args, { cwd, maxBuffer: 64 * 1024 * 1024, windowsHide: true })).stdout.trim();
 const lines = (text) => text.split('\n').filter(Boolean);
+
+// Files that git ignores and a person writes. A copy equal to the main folder's is not work.
+const ownFiles = (path, main) =>
+  readdirSync(path)
+    .filter((f) => f === 'CLAUDE.local.md' || f.startsWith('.env'))
+    .filter((f) => statSync(join(path, f)).isFile())
+    .filter((f) => !existsSync(join(main, f)) || !readFileSync(join(path, f)).equals(readFileSync(join(main, f))));
 
 async function readWorktrees(path) {
   const blocks = (await run('git', ['worktree', 'list', '--porcelain'], path)).split('\n\n');
@@ -30,7 +39,7 @@ async function readWorktrees(path) {
       // Notes that the skills leave for a later branch are ignored by git, and live only here.
       const notes = join(worktree.path, '.rr');
       const kept = existsSync(notes) ? readdirSync(notes).filter((f) => !['.gitignore', 'handoff.md'].includes(f)) : [];
-      worktree.unsaved = [...lines(changed).map((l) => l.split('\t')[2]), ...lines(untracked), ...kept.map((f) => `.rr/${f}`)];
+      worktree.unsaved = [...new Set([...lines(changed).map((l) => l.split('\t')[2]), ...lines(untracked), ...kept.map((f) => `.rr/${f}`), ...ownFiles(worktree.path, path)])];
       return worktree;
     }),
   );
@@ -55,7 +64,7 @@ async function readFacts(path, me) {
   const repo = { path: path.replaceAll('\\', '/'), slug: info.nameWithOwner, defaultBranch: info.defaultBranchRef.name };
   const [issues, open, merged, worktrees, refs, contained] = await Promise.all([
     gh('issue', 'list', '--state', 'open', '--limit', '200', '--json', 'number,body,author,labels'),
-    gh('pr', 'list', '--state', 'open', '--limit', '50', '--json', 'number,author,headRefName,isDraft,isCrossRepository,mergeable,comments,statusCheckRollup'),
+    gh('pr', 'list', '--state', 'open', '--limit', '50', '--json', 'number,author,headRefName,headRefOid,isDraft,isCrossRepository,mergeable,comments,statusCheckRollup'),
     gh('pr', 'list', '--state', 'merged', '--limit', '50', '--json', 'number,author,headRefName,headRefOid,isCrossRepository'),
     readWorktrees(path),
     run('git', ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads'], path),
@@ -72,6 +81,7 @@ async function readFacts(path, me) {
       number: p.number,
       author: p.author.login,
       branch: p.headRefName,
+      commit: p.headRefOid,
       draft: p.isDraft,
       fork: p.isCrossRepository,
       mergeable: p.mergeable,
@@ -86,26 +96,64 @@ async function readFacts(path, me) {
   };
 }
 
-const paths = process.argv.slice(2);
-if (!paths.length) {
-  console.error('usage: node watcher/watch.mjs <path of a repository>...');
+const real = process.argv[2] === '--run';
+const paths = process.argv.slice(real ? 3 : 2);
+if (!paths.length || paths.some((p) => p.startsWith('-'))) {
+  console.error('usage: node watcher/watch.mjs [--run] <path of a repository>...');
   process.exit(1);
 }
-const me = await run('gh', ['api', 'user', '--jq', '.login']);
-const results = await Promise.allSettled(paths.map((path) => readFacts(path, me)));
-results.forEach((result, index) => {
-  console.log(`\n${result.value?.repo.slug ?? paths[index]}`);
+// In the real mode nobody is looking at the screen.
+if (real) {
+  process.on('uncaughtException', (error) => {
+    console.error(error);
+    log(`stopped: ${error.stack}`);
+    notify('rr-watcher', `It stopped and did nothing: ${error.message}`);
+    process.exit(1);
+  });
+}
+const state = real ? openState() : null;
+if (real && !state) {
+  console.log('Another run has not finished.');
+  process.exit(0);
+}
+const quote = (word) => (/^[\w./:@=-]+$/.test(word) ? word : `"${word}"`);
+const show = (command) => command.map(quote).join(' ');
+const orcaReady = async () => {
+  try {
+    return JSON.parse(await run('orca', ['status', '--json'])).result.runtime.reachable === true;
+  } catch {
+    return false;
+  }
+};
+
+const login = run('gh', ['api', 'user', '--jq', '.login']);
+const results = await Promise.allSettled(paths.map(async (path) => readFacts(path, await login)));
+for (const [index, result] of results.entries()) {
+  const name = result.value?.repo.slug ?? paths[index];
+  console.log(`\n${name}`);
+  if (real) trackFailure(paths[index], result.status === 'rejected', { state, notify });
   if (result.status === 'rejected') {
     // One repository that cannot be read does not hide the others.
-    console.log(`  ! could not be read: ${result.reason.stderr?.trim() || result.reason.message}`);
+    const why = result.reason.stderr?.trim() || result.reason.message;
+    console.log(`  ! could not be read: ${why}`);
+    if (real) log(`${name}: could not be read: ${why}`);
     process.exitCode = 1;
-    return;
+    continue;
   }
   const actions = decide(result.value);
   if (!actions.length) console.log('  nothing to do');
+  if (real) {
+    const say = (text) => {
+      console.log(`  ${text}`);
+      log(`${name}: ${text}`);
+    };
+    await act(name, actions, { state, run: runCommand, notify, orcaReady, say, show });
+    continue;
+  }
   for (const action of actions) {
     console.log(`  ${action.commands.length ? 'WOULD' : 'TELL '}  ${action.what}`);
-    for (const command of action.commands) console.log(`           $ ${command}`);
+    for (const command of action.commands) console.log(`           $ ${show(command)}`);
   }
-});
-console.log('\nSimulation: nothing was run.');
+}
+if (real) state.close();
+else console.log('\nSimulation: nothing was run.');
