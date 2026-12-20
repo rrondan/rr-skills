@@ -4,7 +4,7 @@ import { act, trackFailure } from './act.mjs';
 
 const audit = { kind: 'audit', key: 'audit #7 c1', what: 'audit 7', commands: [['orca', 'agent']] };
 const clean = { kind: 'clean', what: 'clean 7', commands: [['git', 'worktree'], ['git', 'branch']] };
-const start = { kind: 'start', what: 'start 1', commands: [['gh', 'label'], ['orca', 'create']] };
+const start = { kind: 'start', what: 'start 1', commands: [['gh', 'move'], ['orca', 'create']] };
 const notice = { kind: 'notice', what: 'merge 7', commands: [] };
 
 function machine({ orca = true, fails = () => false } = {}) {
@@ -55,10 +55,17 @@ test('with Orca closed nothing starts, and it starts when Orca opens', async () 
   assert.deepEqual(seen.ran, ['orca agent']);
 });
 
-test('an issue whose label cannot be changed is not started', async () => {
+test('an issue that cannot be moved is not started', async () => {
   const { seen, go } = machine({ fails: ([program]) => program === 'gh' });
   await go(start);
-  assert.deepEqual(seen.ran, ['gh label']);
+  assert.deepEqual(seen.ran, ['gh move']);
+  assert.match(seen.told[0], /will be tried again/);
+});
+
+test('an issue that moved and did not start is not tried again', async () => {
+  const { seen, go } = machine({ fails: ([program]) => program === 'orca' });
+  await go(start);
+  assert.match(seen.told[0], /will not be tried again/);
 });
 
 test('the branch is kept when its worktree could not be deleted, and it is told once', async () => {
@@ -88,8 +95,8 @@ test('a notice is told once while it stays true, and again if it comes back', as
 
 test('a repository that cannot be read is told once, after half an hour', () => {
   const { seen, tools } = machine();
-  for (let i = 0; i < 5; i += 1) trackFailure('E:/r', true, tools);
+  for (let i = 0; i < 5; i += 1) trackFailure('E:/r', 'HTTP 499', tools);
   assert.equal(seen.told.length, 0);
-  for (let i = 0; i < 5; i += 1) trackFailure('E:/r', true, tools);
+  for (let i = 0; i < 5; i += 1) trackFailure('E:/r', 'HTTP 499', tools);
   assert.equal(seen.told.length, 1);
 });

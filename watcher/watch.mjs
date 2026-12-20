@@ -23,16 +23,49 @@ const GENERATED = ['node_modules', 'build', 'dist', '.dart_tool', '.next', '.ven
 async function ownFiles(path, main) {
   const where = [...OWN.map((f) => `:(glob)**/${f}`), ...GENERATED.map((d) => `:(exclude,glob)**/${d}/**`)];
   const found = lines(await run('git', ['-c', 'core.quotePath=false', 'ls-files', '--others', '--ignored', '--exclude-standard', '--', ...where], path));
-  return found.filter((f) => !existsSync(join(main, f)) || !readFileSync(join(path, f)).equals(readFileSync(join(main, f))));
+  return found.filter((f) => {
+    try {
+      return !readFileSync(join(path, f)).equals(readFileSync(join(main, f)));
+    } catch {
+      return true; // it is not in the main folder, or a program has it open
+    }
+  });
+}
+
+const plain = (path) => path.replaceAll('\\', '/').toLowerCase();
+
+// The worktrees that Orca knows, made by it or not. With Orca closed there are no chats to end.
+async function readOrca(path) {
+  try {
+    const answer = JSON.parse(await run('orca', ['worktree', 'list', '--repo', `path:${path}`, '--json']));
+    return new Set(answer.result.worktrees.map((w) => plain(w.path)));
+  } catch {
+    return new Set();
+  }
+}
+
+// The columns of the board of issues, as { name: id }. GitHub has it in public preview: when
+// it cannot be read, the rest of the watcher goes on.
+async function readBoard(gh, slug) {
+  const [owner, name] = slug.split('/');
+  const query = 'query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){planningStatuses(first:50){nodes{id name}}}}';
+  try {
+    const answer = await gh('api', 'graphql', '-f', query, '-f', `owner=${owner}`, '-f', `name=${name}`);
+    return Object.fromEntries(answer.data.repository.planningStatuses.nodes.map((s) => [s.name, s.id]));
+  } catch {
+    return null;
+  }
 }
 
 async function readWorktrees(path) {
+  const orca = await readOrca(path);
   const blocks = (await run('git', ['worktree', 'list', '--porcelain'], path)).split('\n\n');
   const main = blocks[0].split('\n')[0].slice('worktree '.length); // git lists it first
   return Promise.all(
     blocks.map(async (block, index) => {
       const value = (key) => block.split('\n').find((l) => l.startsWith(`${key} `))?.slice(key.length + 1);
       const worktree = { path: value('worktree'), branch: value('branch')?.replace('refs/heads/', ''), main: index === 0, unsaved: [] };
+      worktree.orca = orca.has(plain(worktree.path)) || plain(worktree.path).includes('/orca/workspaces/');
       if (worktree.main) return worktree;
       if (!existsSync(worktree.path)) return { ...worktree, unsaved: ['the folder is missing'] };
       // By content: a file whose only change is its line endings does not count.
@@ -66,8 +99,9 @@ async function readFacts(path, me) {
   await run('git', ['fetch', '--quiet', '--prune'], path);
   const info = await gh('repo', 'view', '--json', 'nameWithOwner,defaultBranchRef');
   const repo = { path: path.replaceAll('\\', '/'), slug: info.nameWithOwner, defaultBranch: info.defaultBranchRef.name };
-  const [issues, open, merged, worktrees, refs, contained] = await Promise.all([
-    gh('issue', 'list', '--state', 'open', '--limit', '200', '--json', 'number,body,author,labels'),
+  const [issues, board, open, merged, worktrees, refs, contained] = await Promise.all([
+    gh('api', '--paginate', '--slurp', `repos/${repo.slug}/issues?state=open&per_page=100`),
+    readBoard(gh, repo.slug),
     gh('pr', 'list', '--state', 'open', '--limit', '50', '--json', 'number,author,headRefName,headRefOid,isDraft,isCrossRepository,mergeable,comments,statusCheckRollup,updatedAt'),
     gh('pr', 'list', '--state', 'merged', '--limit', '50', '--json', 'number,author,headRefName,headRefOid,isCrossRepository'),
     readWorktrees(path),
@@ -78,9 +112,13 @@ async function readFacts(path, me) {
   return {
     me,
     repo,
+    board,
     worktrees,
     emptyFolders: readEmptyFolders(path, worktrees),
-    openIssues: issues.map((i) => ({ number: i.number, body: i.body, author: i.author.login, labels: i.labels.map((l) => l.name) })),
+    openIssues: issues
+      .flat()
+      .filter((i) => !i.pull_request) // GitHub lists them together
+      .map((i) => ({ id: i.node_id, number: i.number, body: i.body ?? '', author: i.user?.login, labels: i.labels.map((l) => l.name), column: i.status?.name })),
     openPulls: open.map((p) => ({
       number: p.number,
       author: p.author.login,
@@ -115,7 +153,7 @@ if (real) {
     process.exit(1);
   });
 }
-const state = real ? openState() : null;
+const state = real ? await openState() : null;
 if (real && !state) {
   console.log('Another run has not finished.');
   process.exit(0);
@@ -136,18 +174,21 @@ const results = await Promise.allSettled(paths.map(async (path) => readFacts(pat
 for (const [index, result] of results.entries()) {
   const name = result.value?.repo.slug ?? paths[index];
   console.log(`\n${name}`);
-  if (real) trackFailure(paths[index], result.status === 'rejected', { state, notify });
   if (result.status === 'rejected') {
     // One repository that cannot be read does not hide the others.
     const why = result.reason.stderr?.trim() || result.reason.message;
     console.log(`  ! could not be read: ${why}`);
-    if (real) log(`${name}: could not be read: ${why}`);
+    if (real) {
+      log(`${name}: could not be read: ${why}`);
+      trackFailure(paths[index], why, { state, notify });
+    }
     process.exitCode = 1;
     continue;
   }
   const actions = decide(result.value);
   if (!actions.length) console.log('  nothing to do');
   if (real) {
+    trackFailure(paths[index], null, { state, notify });
     const say = (text) => {
       console.log(`  ${text}`);
       log(`${name}: ${text}`);

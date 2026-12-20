@@ -4,12 +4,15 @@ import { ciState, decide } from './decide.mjs';
 
 const pass = { name: 'CI', status: 'COMPLETED', conclusion: 'SUCCESS' };
 const audit = (state) => ({ context: 'audit-pr', state });
-const issue = (number, labels, more = {}) => ({ number, labels, author: 'me', body: '', ...more });
+const columns = { todo: 'Todo', 'in-progress': 'In progress', 'in-review': 'In review' };
+const board = { Todo: 's-todo', 'In progress': 's-progress' };
+// The column is written among the labels, to keep the tests short.
+const issue = (number, words, more = {}) => ({ id: `i${number}`, number, labels: words.filter((w) => !(w in columns)), column: columns[words.find((w) => w in columns)] ?? 'Backlog', author: 'me', body: '', ...more });
 const pull = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', draft: false, fork: false, mergeable: 'MERGEABLE', commit: 'c1', checks: [pass], audits: 0, quietMinutes: 60, ...more });
 const merged = (more = {}) => ({ number: 7, author: 'me', branch: 'fix/a', commit: 'c1', fork: false, ...more });
-const tree = (more = {}) => ({ path: 'C:/x/orca/workspaces/r/issue-1', branch: 'fix/a', main: false, unsaved: [], ...more });
+const tree = (more = {}) => ({ path: 'C:/x/orca/workspaces/r/issue-1', branch: 'fix/a', main: false, orca: true, unsaved: [], ...more });
 const plan = (more) =>
-  decide({ me: 'me', repo: { path: 'E:/r', slug: 'me/r', defaultBranch: 'main' }, openIssues: [], openPulls: [], mergedPulls: [], branches: [], worktrees: [], emptyFolders: [], ...more });
+  decide({ me: 'me', repo: { path: 'E:/r', slug: 'me/r', defaultBranch: 'main' }, board, openIssues: [], openPulls: [], mergedPulls: [], branches: [], worktrees: [], emptyFolders: [], ...more });
 const one = (more) => {
   const actions = plan(more);
   assert.equal(actions.length, 1, JSON.stringify(actions));
@@ -25,36 +28,37 @@ test('the CI leaves the audit out, and waits for a cancelled check', () => {
   assert.equal(ciState([pass, { name: 'B', status: 'COMPLETED', conclusion: 'TIMED_OUT' }]), 'fail');
 });
 
-test('an issue without "ready" starts nothing', () => assert.deepEqual(plan({ openIssues: [issue(1, ['quick-change'])] }), []));
+test('an issue in the backlog starts nothing', () => assert.deepEqual(plan({ openIssues: [issue(1, ['quick-change'])] }), []));
 
-test('a ready issue takes its label and starts its skill', () => {
-  const action = one({ openIssues: [issue(1, ['ready', 'quick-change'])] });
+test('an issue in Todo moves to In progress and starts its skill', () => {
+  const action = one({ openIssues: [issue(1, ['todo', 'quick-change'])] });
   assert.equal(action.kind, 'start');
-  assert.match(action.commands[0].join(' '), /--add-label in-progress --remove-label ready/);
+  assert.deepEqual(action.commands[0].slice(-3), ['issue=i1', '-f', 'status=s-progress']);
   assert.equal(action.commands[1].at(-1), '/rr-dev:quick-change 1');
 });
 
 test('a spec takes its name from the issue, and asks for it when it is missing', () => {
-  const labels = ['ready', 'spec'];
+  const labels = ['todo', 'spec'];
   assert.equal(one({ openIssues: [issue(1, labels, { body: 'Next: `/rr-dev:write-spec a-panel`' })] }).commands[1].at(-1), '/rr-dev:write-spec a-panel');
   assert.equal(one({ openIssues: [issue(1, labels)] }).kind, 'notice');
 });
 
 test('the text of an issue cannot add anything to the command', () => {
   const body = '/rr-dev:write-spec a-panel" && calc "';
-  assert.equal(one({ openIssues: [issue(1, ['ready', 'spec'], { body })] }).commands[1].at(-1), '/rr-dev:write-spec a-panel');
+  assert.equal(one({ openIssues: [issue(1, ['todo', 'spec'], { body })] }).commands[1].at(-1), '/rr-dev:write-spec a-panel');
 });
 
-test('a ready issue of another person, or one that waits for the owner, is only told', () => {
-  assert.equal(one({ openIssues: [issue(1, ['ready', 'quick-change'], { author: 'other' })] }).kind, 'notice');
-  assert.equal(one({ openIssues: [issue(1, ['ready', 'quick-change', 'needs-owner'])] }).kind, 'notice');
-  assert.equal(one({ openIssues: [issue(1, ['ready'])] }).kind, 'notice');
+test('an issue in Todo of another person, or one that waits for the owner, is only told', () => {
+  assert.equal(one({ openIssues: [issue(1, ['todo', 'quick-change'], { author: 'other' })] }).kind, 'notice');
+  assert.equal(one({ openIssues: [issue(1, ['todo', 'quick-change', 'needs-owner'])] }).kind, 'notice');
+  assert.equal(one({ openIssues: [issue(1, ['todo'])] }).kind, 'notice');
 });
 
 test('one issue at a time, the oldest first', () => {
-  const ready = [issue(3, ['ready', 'quick-change']), issue(2, ['ready', 'quick-change'])];
+  const ready = [issue(3, ['todo', 'quick-change']), issue(2, ['todo', 'quick-change'])];
   assert.match(one({ openIssues: ready }).what, /^#2 /);
   assert.equal(one({ openIssues: [...ready, issue(1, ['in-progress'])] }).kind, 'notice');
+  assert.equal(one({ openIssues: [...ready, issue(1, ['in-review'])] }).kind, 'notice');
 });
 
 test('a pull request is audited only when its CI finished well', () => {
@@ -98,7 +102,7 @@ test('a merged branch goes with its worktree', () => {
   assert.equal(action.kind, 'clean');
   assert.match(action.commands[0].join(' '), /^orca worktree rm/);
   assert.match(action.commands[1].join(' '), /branch -D fix\/a$/);
-  assert.match(one({ mergedPulls: [merged()], branches: branch, worktrees: [tree({ path: 'E:/r-a' })] }).commands[0].join(' '), /^git -C E:\/r worktree remove/);
+  assert.match(one({ mergedPulls: [merged()], branches: branch, worktrees: [tree({ path: 'E:/r-a', orca: false })] }).commands[0].join(' '), /^git -C E:\/r worktree remove/);
 });
 
 test('it deletes nothing that could be lost', () => {
@@ -121,4 +125,11 @@ test("Orca's own branch goes only when its issue is closed, it holds nothing and
 
 test('an empty folder that a worktree left is deleted with a command that only takes empty ones', () => {
   assert.deepEqual(one({ emptyFolders: ['E:/r-a'] }).commands, [['rmdir', 'E:/r-a']]);
+});
+
+test('without the board no issue starts, and the rest goes on', () => {
+  const todo = [issue(1, ['todo', 'quick-change'])];
+  for (const broken of [null, {}, { Todo: 's' }]) {
+    assert.deepEqual(plan({ board: broken, openIssues: todo, openPulls: [pull()] }).map((a) => a.kind), ['audit', 'notice']);
+  }
 });

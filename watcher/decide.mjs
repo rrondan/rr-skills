@@ -6,6 +6,11 @@
 const AUDIT = 'audit-pr';
 const MAX_AUDITS = 2;
 const CI_MAY_COME = 10; // minutes
+// The columns of the repository's board of issues.
+const READY = 'Todo';
+const STARTED = 'In progress';
+const BUSY = [STARTED, 'In review'];
+const MOVE = 'query=mutation($issue:ID!,$status:ID!){setIssueStatus(input:{issueId:$issue,statusId:$status}){clientMutationId}}';
 
 export function ciState(checks) {
   const states = checks
@@ -25,12 +30,12 @@ export function ciState(checks) {
 
 const agent = (path, prompt) => ['orca', 'agent', 'launch', '--agent', 'claude', '--worktree', `path:${path}`, '--prompt', prompt];
 
-function forIssue(issue, repo) {
+function forIssue(issue, { repo, board }) {
   const labels = issue.labels;
   const notice = (what) => ({ kind: 'notice', what: `#${issue.number}: ${what}`, commands: [] });
-  if (labels.includes('needs-owner')) return notice('it is "ready" and also waits for you ("needs-owner"): remove one of the two labels');
+  if (labels.includes('needs-owner')) return notice(`it is in ${READY} and also waits for you: remove the label "needs-owner", or move it back`);
   const spec = labels.includes('spec');
-  if (spec === labels.includes('quick-change')) return notice('it is "ready" and needs exactly one of the labels "spec" and "quick-change"');
+  if (spec === labels.includes('quick-change')) return notice(`it is in ${READY} and needs exactly one of the labels "spec" and "quick-change"`);
 
   let prompt = `/rr-dev:quick-change ${issue.number}`;
   if (spec) {
@@ -40,9 +45,9 @@ function forIssue(issue, repo) {
   }
   return {
     kind: 'start',
-    what: `#${issue.number} is ready: start ${prompt}`,
+    what: `#${issue.number} is in ${READY}: start ${prompt}`,
     commands: [
-      ['gh', 'issue', 'edit', `${issue.number}`, '-R', repo.slug, '--add-label', 'in-progress', '--remove-label', 'ready'],
+      ['gh', 'api', 'graphql', '-f', MOVE, '-f', `issue=${issue.id}`, '-f', `status=${board[STARTED]}`],
       [
         ...['orca', 'worktree', 'create', '--repo', `path:${repo.path}`, '--name', `issue-${issue.number}`, '--issue', `${issue.number}`],
         ...['--no-parent', '--base-branch', `origin/${repo.defaultBranch}`, '--setup', 'run', '--agent', 'claude', '--prompt', prompt],
@@ -86,7 +91,8 @@ function forMerged(pr, facts) {
     if (worktree.unsaved.length) return notice(`its worktree has unsaved work (${worktree.unsaved.join(', ')}): ${worktree.path}`);
     // Nothing unsaved was found, so --force only drops line endings and ignored files.
     commands.push(
-      worktree.path.includes('/orca/workspaces/')
+      // Orca also ends the chats open in it. Without that, they keep the folder.
+      worktree.orca
         ? ['orca', 'worktree', 'rm', '--worktree', `path:${worktree.path}`, '--force']
         : ['git', '-C', repo.path, 'worktree', 'remove', '--force', worktree.path],
     );
@@ -126,17 +132,21 @@ export function decide(facts) {
   for (const branch of branches) actions.push(forLeftover(branch, facts));
   for (const path of emptyFolders) actions.push(forEmptyFolder(path));
 
-  const ready = openIssues.filter((i) => i.labels.includes('ready')).sort((a, b) => a.number - b.number);
-  for (const issue of ready.filter((i) => !mine(i))) {
-    actions.push({ kind: 'notice', what: `#${issue.number} is "ready", but ${issue.author} wrote it: start it yourself if you agree with it`, commands: [] });
+  if (!facts.board?.[READY] || !facts.board[STARTED]) {
+    const what = `the board of issues cannot be read, or has no columns "${READY}" and "${STARTED}": no issue will start`;
+    return [...actions, { kind: 'notice', what, commands: [] }].filter(Boolean);
   }
-  const busy = openIssues.find((i) => i.labels.includes('in-progress'));
+  const ready = openIssues.filter((i) => i.column === READY).sort((a, b) => a.number - b.number);
+  for (const issue of ready.filter((i) => !mine(i))) {
+    actions.push({ kind: 'notice', what: `#${issue.number} is in ${READY}, but ${issue.author} wrote it: start it yourself if you agree with it`, commands: [] });
+  }
+  const busy = openIssues.find((i) => BUSY.includes(i.column));
   const mineReady = ready.filter(mine);
   if (busy) {
-    if (mineReady.length) actions.push({ kind: 'notice', what: `${mineReady.map((i) => `#${i.number}`).join(', ')} ready, waiting for #${busy.number} to finish`, commands: [] });
+    if (mineReady.length) actions.push({ kind: 'notice', what: `${mineReady.map((i) => `#${i.number}`).join(', ')} in ${READY}, waiting for #${busy.number} to finish`, commands: [] });
   } else {
     for (const issue of mineReady) {
-      const action = forIssue(issue, facts.repo);
+      const action = forIssue(issue, facts);
       actions.push(action);
       if (action.kind === 'start') break; // one at a time
     }
