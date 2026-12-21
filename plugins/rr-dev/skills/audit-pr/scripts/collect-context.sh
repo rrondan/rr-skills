@@ -62,12 +62,15 @@ gh pr view "$pr" --json title,body -q '"# " + .title + "\n\n" + .body' > "$out/p
 # such an issue is not read, and not named.
 closes="$(gh pr view "$pr" --json closingIssuesReferences -q '.closingIssuesReferences[].url')" \
   || die "cannot read the issues #$pr closes"
+# With the host: another GitHub may have a repository of the same owner and name.
+lower() { tr '[:upper:]' '[:lower:]' <<<"$1"; }
+repo_url="$(gh repo view --json url -q .url)" || die "cannot read the URL of $repo"
 hidden=0
 for url in $closes; do
-  [[ "$url" =~ ^https://[^/]+/([^/]+/[^/]+)/issues/[0-9]+$ ]] || die "unexpected issue URL: $url"
-  owner_repo="${BASH_REMATCH[1]}"
-  if [[ "$(tr '[:upper:]' '[:lower:]' <<<"$owner_repo")" != "$(tr '[:upper:]' '[:lower:]' <<<"$repo")" ]]; then
-    visibility="$(gh repo view "$owner_repo" --json visibility -q .visibility 2>/dev/null)" || visibility=unknown
+  [[ "$url" =~ ^https://[^/]+/[^/]+/[^/]+/issues/[0-9]+$ ]] || die "unexpected issue URL: $url"
+  issue_repo="${url%/issues/*}"
+  if [[ "$(lower "$issue_repo")" != "$(lower "$repo_url")" ]]; then
+    visibility="$(gh repo view "$issue_repo" --json visibility -q .visibility 2>/dev/null)" || visibility=unknown
     if [[ "$visibility" != PUBLIC ]]; then hidden=$((hidden + 1)); continue; fi
   fi
   gh issue view "$url" --json url,title,body -q '"# \(.url) " + .title + "\n\n" + .body + "\n"' >> "$out/issues.md" \
