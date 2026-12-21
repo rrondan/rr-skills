@@ -40,15 +40,20 @@ evidence_of() { field results.tsv "$1" 3 | tr ',' '\n' | sed 's/^ *//; s/ *$//' 
 files="$(for id in $ids; do evidence_of "$id"; done | awk '!seen[$0]++')"
 while IFS= read -r file; do
   [[ -z "$file" ]] && continue
-  [[ "$file" != */* && -s "$dir/evidence/$file" ]] || die "there is no evidence file '$file'"
+  [[ "$file" =~ ^[A-Za-z0-9._-]+$ ]] || die "the evidence file name '$file' has characters other than A-Z a-z 0-9 . _ -; rename it"
+  [[ -f "$dir/evidence/$file" && ! -L "$dir/evidence/$file" && -s "$dir/evidence/$file" ]] ||
+    die "the evidence file '$file' is missing, empty, or not a regular file (a link is refused)"
 done <<<"$files"
 [[ -n "$files" ]] || die "the run has no evidence file"
+# What can fail on the run itself is checked here, before the push. A comment still too long is found after it.
+summary="$(grep -m 1 'passed, ' "$dir/report.md" | tr -d '\r*' || true)" # the line is bold in report.md; the bold is put back after the escape
 
 run="$(basename "$dir" | grep -oE '[0-9]{8}-[0-9]{6}$')" || die "the run directory has no date and time in its name"
 folder="pr-$pr/${commit:0:7}-$run"
 
-is_image() { case "${1,,}" in *.png | *.jpg | *.jpeg | *.gif | *.webp) return 0 ;; *) return 1 ;; esac; }
-is_text() { case "${1,,}" in *.txt | *.json | *.csv | *.log | *.md | *.xml | *.yml | *.yaml | *.html) return 0 ;; *) return 1 ;; esac; }
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; } # bash 3.2 has no ${1,,}
+is_image() { case "$(lower "$1")" in *.png | *.jpg | *.jpeg | *.gif | *.webp) return 0 ;; *) return 1 ;; esac; }
+is_text() { case "$(lower "$1")" in *.txt | *.json | *.csv | *.log | *.md | *.xml | *.yml | *.yaml | *.html) return 0 ;; *) return 1 ;; esac; }
 
 if [[ "$command" == plan ]]; then
   echo "repository=$name"
@@ -62,6 +67,7 @@ if [[ "$command" == plan ]]; then
   done <<<"$files"
   exit 0
 fi
+[[ "$state" == OPEN ]] || die "pull request #$pr is $state, not OPEN; nothing was published"
 
 # A commit on top of the branch, built with an index of its own.
 index="$dir/evidence.index"
@@ -89,6 +95,8 @@ rm -f "$index"
 
 # Text from the run, inside a comment: no HTML of its own, and nobody gets notified.
 plain() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/@/@<!-- -->/g'; }
+# Text the app under test showed: Markdown is escaped too, so it cannot become a link or an image.
+md() { sed 's/[][\\`*_(){}#+!|~.-]/\\&/g' | plain; }
 link() {
   local path="$folder/$1"
   path="${path//%/%25}"; path="${path// /%20}"; path="${path//#/%23}"
@@ -110,9 +118,9 @@ proof() { # <file> <inline text: yes|no>
 }
 block() { # <case> <outcome> <inline text>
   local title saw note file
-  title="$(tr -d '\r' < "$dir/cases.md" | sed -n "s/^### $1: *//p" | plain)"
-  saw="$(field results.tsv "$1" 4 | plain)"
-  note="$(field review.tsv "$1" 3 | plain)"
+  title="$(tr -d '\r' < "$dir/cases.md" | sed -n "s/^### $1: *//p" | md)"
+  saw="$(field results.tsv "$1" 4 | md)"
+  note="$(field review.tsv "$1" 3 | md)"
   printf '#### %s: %s (%s)\n\n%s\n\n' "$1" "$title" "$2" "$saw"
   [[ -z "$note" ]] || printf '**Review:** %s\n\n' "$note"
   while IFS= read -r file; do
@@ -131,8 +139,8 @@ comment() { # <inline text>
     esac
     open+="$(block "$id" "$outcome" "$1")"$'\n\n'
   done
-  printf '## QA run: %s\n\n' "$(basename "$(fact cases)" .md | plain)"
-  grep -m 1 'passed, ' "$dir/report.md"
+  printf '## QA run: %s\n\n' "$(basename "$(fact cases)" .md | md)"
+  if [[ -n "$summary" ]]; then printf '**%s**\n' "$(md <<<"$summary")"; else printf '\n'; fi
   printf '\n- Commit: %s\n' "$tick$commit$tick"
   [[ "$head" == "$commit" ]] || printf -- '- The head of this pull request was %s, not the tested commit.\n' "$tick$head$tick"
   [[ "$(fact checkout)" == clean ]] || printf -- '- The checkout had uncommitted changes, so this is not exactly that commit.\n'
