@@ -5,6 +5,8 @@
 
 **From:** <the audit of #<pull request>, suggestion <n> | the QA run of <feature> | the record <id> | the owner>.
 <Take it once #<pull request> is merged, if it waits for one.>
+<Only with the label `spec`: /rr-dev:write-spec <feature>, the name in lowercase letters, digits and hyphens.
+The watcher starts the issue only with this line.>
 
 <What goes wrong, for whom, and when. Several related points go as a checklist, one `- [ ]` each.>
 
