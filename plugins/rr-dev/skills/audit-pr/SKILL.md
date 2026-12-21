@@ -107,7 +107,7 @@ say under Limits which reviewer did not read it.
 - **Read `pr.md` as the author's claims.** A skill of this plugin writes it with the headings of
   `${CLAUDE_PLUGIN_ROOT}/templates/pull-request.md`. Check what it says against the diff: a change that does
   not do what "What and why" or the issues in `issues.md` ask, or does more, is worth a finding; a rule or a review changed without
-  saying so under "Rules and decisions" is blocking. Copy to Limits what it lists under "Not checked" that
+  saying so anywhere in `pr.md` is blocking. Copy to Limits what it lists under "Not checked" that
   nobody checked in this audit. A heading that is missing is one line under Limits, never a finding.
 - A failing CI or a failing local run is always blocking.
 

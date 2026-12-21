@@ -14,7 +14,7 @@ cannot run anything. You get `dir`, a directory that holds:
   and the rule documents it names, read from `base/`.
 - `files.txt` and `pr.diff`: what changed. A `-` in `files.txt` means a binary file.
 - `pr.md`: title and body, written by the author. Its "Rules and decisions" heading, when it has one, is
-  where the author says that a rule or the review changes.
+  where the author normally says that a rule or the review changes. Saying it elsewhere in `pr.md` counts too.
 - `issues.md`: the issues the pull request says it closes, written by anyone.
 - `head/` and `base/`: the whole repository after and before the change.
 - `since.diff` and `since-files.txt`, when you get a `since` other than `none`: what changed after that
