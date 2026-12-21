@@ -27,9 +27,30 @@ export async function handoff(path) {
   const branch = /^Branch: *(\S*)/.exec(text)?.[1].replaceAll('`', '');
   if (!branch || !(await git('rev-parse', '--verify', '--quiet', `refs/heads/${branch}`))) return [];
   const written = `note of ${time(statSync(file).mtime.toISOString())}`;
-  return [written, ...text
-    .split(/\r?\n/)
-    .map((l) => /^\s*-?\s*\*{0,2}(Next|Waiting)\*{0,2}:\s*(.+)/.exec(l))
-    .filter(Boolean)
-    .map(([, key, text]) => `${key}: ${short(text, 110)}`)];
+  return [written, ...wanted(text).map(([key, value]) => `${key}: ${short(value, 110)}`)];
+}
+
+const NOTE_KEY = /^\*{0,2}(Branch|Work|Done|Next|Waiting|Facts)\*{0,2}:/;
+
+// The values of Next and Waiting, as [key, text]: on the line of the key, as items of a list under
+// it, or wrapped. A line is under a key when it is indented more, or is an item of a list at the
+// margin of a key that is not an item itself.
+function wanted(note) {
+  const found = [];
+  let under = null; // the key whose lines are being read
+  for (const line of note.split(/\r?\n/)) {
+    const [, indent, bullet, rest] = /^(\s*)([-*] +)?(.*)$/.exec(line);
+    const item = bullet && !under?.bullet && indent.length === under?.indent && !NOTE_KEY.test(rest);
+    const inside = under && rest && (indent.length > under.indent || item);
+    if (inside) {
+      if (!under.wanted) continue;
+      if (bullet || !under.last) found.push((under.last = [under.key, rest.trim()]));
+      else under.last[1] += ` ${rest.trim()}`;
+      continue;
+    }
+    const [, key, value] = /^\*{0,2}([A-Z]\w*)\*{0,2}:\*{0,2}\s*(.*)$/.exec(rest) ?? [];
+    under = key ? { key, indent: indent.length, bullet: Boolean(bullet), wanted: key === 'Next' || key === 'Waiting', last: null } : null;
+    if (under?.wanted && value) found.push((under.last = [key, value]));
+  }
+  return found;
 }

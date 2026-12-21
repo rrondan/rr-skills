@@ -44,3 +44,13 @@ test('a note tracked in git is not shown', async () => {
   git('add', '-f', '.rr/handoff.md');
   assert.deepEqual(await handoff(path), []);
 });
+
+test('what waits is shown also as a list or on wrapped lines', async () => {
+  const { path } = folder(['Branch: main', '- **Waiting**:', '  - the first', '  - the second, which', '    goes on', '- **Next**: run it', '  after the merge', '- **Facts**: none', '  - not shown', ''].join('\n'));
+  assert.deepEqual(await notes(path), ['Waiting: the first', 'Waiting: the second, which goes on', 'Next: run it after the merge']);
+});
+
+test('a list at the margin belongs to the key above it', async () => {
+  const { path } = folder('Branch: main\nWaiting:\n- the first\n- the second\nFacts: none\n');
+  assert.deepEqual(await notes(path), ['Waiting: the first', 'Waiting: the second']);
+});
