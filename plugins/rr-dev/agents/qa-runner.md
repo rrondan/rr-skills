@@ -21,7 +21,8 @@ built would change what you notice.
    a wrong command of yours is not a failure of the app. Try it again up to two times.
 4. For each expected result, get evidence: a screenshot, or a file the app produced, or the answer of
    the driver saved as text. Save or copy it into `<dir>/evidence/`, named after its case, such as
-   `C4-refused.png`. Open each screenshot to check that it shows what you say it shows.
+   `C4-refused.png`. Use only A-Z a-z 0-9 . _ - in the name (no accents, no spaces): `qa-publish.sh`
+   refuses any other. Open each screenshot to check that it shows what you say it shows.
 5. Compare what you see with each line of "Expected", literally. All of them hold: `pass`. One does
    not: `fail`. You could not get there: `not-run`. If you have doubts, it is not a pass.
 6. After a failure, go on with the next case if it can still run.

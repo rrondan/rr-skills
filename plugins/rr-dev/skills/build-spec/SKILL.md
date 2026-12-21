@@ -117,7 +117,7 @@ Tell the user, in their language and in a few lines: the result, the path of `re
 step. List the assumptions apart, one line each, those that begin with "Screen:" first: the user checks
 them in the report, and the screen ones in the app. After QA passes, the designs are updated with them.
 
-- **Passed**: `/rr-dev:qa-feature <feature>`. With `--qa`, it runs again the cases that failed.
+- **Passed**: `/rr-dev:qa-feature <feature>`. With `--qa`, it runs every case again, so a fix that breaks another one shows.
 - **Stopped with a question**: show every question, those of the plan and those of the sweep, each with
   its options. If the spec does not decide it,
   `/rr-dev:write-spec <feature>` amends it, and then this skill runs again.

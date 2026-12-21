@@ -136,6 +136,9 @@ fails, with a screenshot or a file for each one.
   since when, and who takes it.
 - **It publishes at the end, after a yes.** With a spec on the branch and nothing left to fix, it offers
   to push and open the pull request.
+- **The evidence can go to the pull request.** After another yes, it pushes the screenshots and files to
+  the branch `qa-evidence`, which shares no history with the code, and comments with what failed in view
+  and what passed folded. In a public repository, anyone can see them.
 
 The project needs its own skill to drive the app on throwaway data, `.claude/skills/verify/SKILL.md`.
 Without it, this one stops.

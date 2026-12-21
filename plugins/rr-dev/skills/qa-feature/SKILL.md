@@ -15,8 +15,8 @@ Three rules hold from start to end:
 - **The rules decide what is right, not the code.** An expected result comes from a written rule. If
   you had to read the code to know it, it is not a case: it is a question for the user.
 - **Nobody changes a case to make it pass.** The cases are fixed before the app opens.
-- **You report, you do not fix.** No change to the code; the only commit is the approved cases. Nothing is
-  published without a yes, and only at the end.
+- **You report, you do not fix.** No change to the code; on its branch, the only commit is the approved
+  cases. Nothing is published without a yes, and only at the end.
 
 ## 1. Find the driver
 
@@ -154,6 +154,25 @@ designs, if any, are settled, and the user has decided what to do with the rest,
 and wait for a yes.** Follow the rules of the repository for both, and write the body with
 `${CLAUDE_PLUGIN_ROOT}/templates/pull-request.md`: the spec's path, the checks, the QA result, what it did not test and what was left out.
 Then tell the user to run `/rr-dev:audit-pr` on it once its CI finishes.
+
+**Evidence.** A pull request that is open for the branch can show it, also when failures are left to fix:
+one found with `gh pr view --json number,state`, or the one just opened. With the Bash tool:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/qa-publish.sh" plan "<dir>" <PR number>
+```
+
+It sends nothing. Before asking, look at everything that would go up: each file it lists, and the notes in
+`results.tsv` and `review.tsv`. Only throwaway or demo data goes up, and never a password, a token, a key
+or a session, which the text a driver saves may hold. In a public repository, a weakness that somebody
+could use is not published either. If something must stay out, publish nothing and say what and why; never
+edit the evidence.
+
+**Ask, and wait for a yes.** Say how many files, in which repository and pull request, whether the
+repository is public, since anyone can then see them, and that they stay in the branch `qa-evidence`.
+After the yes, the same command with `publish` instead of `plan` adds them to that branch, without
+touching the checkout, and comments on the pull request. Each run adds its own folder and comment, so the
+earlier ones stay.
 
 ## Hand off
 
