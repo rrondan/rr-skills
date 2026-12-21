@@ -8,7 +8,7 @@ import { after, test } from 'node:test';
 
 const home = mkdtempSync(join(tmpdir(), 'rr-watcher-'));
 process.env.RR_WATCHER_HOME = home;
-const { openState } = await import('./machine.mjs');
+const { openState, readStopped } = await import('./machine.mjs');
 after(() => rmSync(home, { recursive: true, force: true }));
 
 test('a second run waits for the first, and what is saved is read again', async () => {
@@ -32,6 +32,14 @@ test('a run that is killed leaves the turn free', async () => {
   const state = await openState();
   assert.ok(state);
   await state.close();
+});
+
+test('a watcher that stopped says why until a run finishes', async () => {
+  assert.equal(readStopped(), null);
+  writeFileSync(join(home, 'stopped'), 'boom');
+  assert.equal(readStopped().why, 'boom');
+  await (await openState()).close();
+  assert.equal(readStopped(), null);
 });
 
 test('a memory that cannot be read stops the run', async () => {

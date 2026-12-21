@@ -12,6 +12,18 @@ import { promisify } from 'node:util';
 
 const home = process.env.RR_WATCHER_HOME ?? join(process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'state'), 'rr-watcher');
 const stopped = join(home, 'stopped');
+const stateFile = join(home, 'state.json');
+export const logFile = join(home, 'watcher.log');
+
+// Why the watcher stopped and since when, or null when its last run finished.
+export function readStopped() {
+  return existsSync(stopped) ? { since: statSync(stopped).mtime.toISOString(), why: readFileSync(stopped, 'utf8') } : null;
+}
+
+// What was started, without taking the turn: for status.mjs, which changes nothing.
+export function readStarted() {
+  return existsSync(stateFile) ? (JSON.parse(readFileSync(stateFile, 'utf8')).started ?? {}) : {};
+}
 // One run at a time. The system frees this name when the run ends, also when it is killed, so
 // there is never an abandoned lock. Returns false when another run has it.
 function takeTurn() {
@@ -31,7 +43,7 @@ export async function openState() {
   if (!turn) return null;
 
   // A memory that cannot be read stops the run: without it, every audit would start again.
-  const file = join(home, 'state.json');
+  const file = stateFile;
   const memory = { started: {}, told: {}, failures: {}, ...(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}) };
   return {
     ...memory,
@@ -57,7 +69,7 @@ export function tellStopped(error) {
 
 export function log(text) {
   mkdirSync(home, { recursive: true });
-  const file = join(home, 'watcher.log');
+  const file = logFile;
   if (existsSync(file) && statSync(file).size > 1024 * 1024) renameSync(file, `${file}.old`);
   appendFileSync(file, `${new Date().toISOString()} ${text}\n`);
 }

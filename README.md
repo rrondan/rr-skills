@@ -170,6 +170,15 @@ It is not part of the plugin, and it needs Node, `gh` and Orca.
 | A merged pull request | Delete its local branch and worktree, only if the branch is at the merged commit and nothing is unsaved |
 | An empty folder left by a deleted worktree, because a program had it open | Delete it |
 
+To see the state in a few lines: the issues in Todo, In progress and In review, the open pull requests with
+their CI, audit and suggestions without an answer, what each worktree's note says comes next and waits for you,
+what the watcher would do next, and the last lines of its log. It changes nothing, and it can run while the
+watcher runs. A coordinating session can read it instead of waiting for reports:
+
+```bash
+node watcher/status.mjs <path of a repository>...
+```
+
 To run it every five minutes on Windows, only for the repositories you name, and to stop it:
 
 ```powershell
