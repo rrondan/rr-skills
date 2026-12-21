@@ -1,6 +1,6 @@
 // What status.mjs says about one repository, apart from GitHub.
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { run } from './facts.mjs';
 
 export const short = (text, size = 70) => (text.length > size ? `${text.slice(0, size - 1)}…` : text);
@@ -59,10 +59,10 @@ function wanted(note) {
 const LOGGED = 4;
 
 // The last things the log says about a repository. A read that failed is logged under the path,
-// as the watcher was given it. What repeats on each run takes one line, with the last time.
+// in full, as the scheduled watcher has it. What repeats on each run takes one line, with the last time.
 export function logged(log, slug, path) {
   const plain = (text) => text.replaceAll('\\', '/').toLowerCase();
-  const names = [`${slug}: `, `${plain(path).replace(/\/+$/, '')}: `];
+  const names = [`${slug}: `, `${plain(resolve(path)).replace(/\/+$/, '')}: `];
   const said = new Map(); // text → when and how often, in the order of the last time
   for (const line of log.split('\n')) {
     const entry = line.slice(25).trimEnd();

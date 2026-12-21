@@ -5,7 +5,9 @@
 
 const AUDIT = 'audit-pr';
 const MAX_AUDITS = 2;
-const CI_MAY_COME = 10; // minutes
+// GitHub shows the checks of a push within seconds. A pull request whose files the workflows
+// ignore, such as documents, never gets any.
+const CI_MAY_COME = 3; // minutes
 // The columns of the repository's board of issues.
 const READY = 'Todo';
 const STARTED = 'In progress';
@@ -29,13 +31,17 @@ export function ciState(checks) {
 }
 
 // How many suggestions of the audit of this commit nobody has answered. The formats are those
-// of audit-pr and fix-pr: a verdict, and a later comment that answers it.
+// of audit-pr and fix-pr: a verdict, whose suggestions are a number and a bold title, and a later
+// comment whose first line answers that commit, which it may write short.
+const ANSWER = /^## Answer to the audit of `([0-9a-f]{7,40})`/;
 export function openSuggestions(comments, commit) {
-  const bodies = comments.map((c) => c.replaceAll('\r', ''));
+  const bodies = comments.map((c) => c.replaceAll('\r', '').trimStart());
   const verdict = bodies.findLastIndex((b) => /^## audit-pr: /m.test(b) && b.includes(`- Commit: \`${commit}\``));
-  if (verdict < 0 || bodies.slice(verdict + 1).some((b) => b.startsWith('## Answer to the audit of '))) return 0;
+  if (verdict < 0) return 0;
+  const answers = bodies.slice(verdict + 1).map((b) => ANSWER.exec(b)?.[1]);
+  if (answers.some((sha) => sha && commit.startsWith(sha))) return 0;
   const section = bodies[verdict].split(/^## /m).find((s) => s.startsWith('Suggestions\n')) ?? '';
-  return section.match(/^\d+\. /gm)?.length ?? 0;
+  return section.match(/^\d+\. \*\*/gm)?.length ?? 0;
 }
 
 const agent = (path, prompt) => ['orca', 'agent', 'launch', '--agent', 'claude', '--worktree', `path:${path}`, '--prompt', prompt];
@@ -87,7 +93,8 @@ function forPull(pr, facts) {
   // Just after a push there are no checks yet, and that looks like a repository with no CI.
   if (ci === 'none' && pr.quietMinutes < CI_MAY_COME) return null;
   if (pr.audits >= MAX_AUDITS) return notice(`it was already audited ${pr.audits} times: run /rr-dev:audit-pr ${pr.number} yourself if you want another`);
-  return { kind: 'audit', key: `audit #${pr.number} ${pr.commit}`, what: `PR #${pr.number}: its CI finished, start the audit`, commands: [agent(path ?? repo.path, `/rr-dev:audit-pr ${pr.number}`)] };
+  const why = ci === 'none' ? 'it has no CI' : 'its CI finished';
+  return { kind: 'audit', key: `audit #${pr.number} ${pr.commit}`, what: `PR #${pr.number}: ${why}, start the audit`, commands: [agent(path ?? repo.path, `/rr-dev:audit-pr ${pr.number}`)] };
 }
 
 function forMerged(pr, facts) {

@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { openSuggestions } from './decide.mjs';
 
@@ -64,12 +64,16 @@ export async function readWorktrees(path) {
       if (!existsSync(worktree.path)) return { ...worktree, unsaved: ['the folder is missing'] };
       // The main entry of a bare repository has no files, and git refuses to look for changes there.
       if (block.split('\n').includes('bare')) return worktree;
-      // By content: a file whose only change is its line endings does not count.
+      // By content: a file whose only change is its line endings does not count. On a branch with no
+      // commit yet, such as after `git checkout --orphan`, there is no HEAD, and every tracked file is new.
       const [changed, untracked] = await Promise.all([
-        run('git', ['diff', 'HEAD', '--numstat'], worktree.path),
+        run('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], worktree.path).then(
+          async () => lines(await run('git', ['diff', 'HEAD', '--numstat'], worktree.path)).map((l) => l.split('\t')[2]),
+          async () => lines(await run('git', ['ls-files'], worktree.path)),
+        ),
         run('git', ['ls-files', '--others', '--exclude-standard'], worktree.path),
       ]);
-      const found = [...lines(changed).map((l) => l.split('\t')[2]), ...lines(untracked)];
+      const found = [...changed, ...lines(untracked)];
       // The main folder is never deleted: its ignored files are in no danger, and are not counted.
       if (worktree.main) return { ...worktree, unsaved: [...new Set(found)] };
       // Notes that the skills leave for a later branch are ignored by git, and live only here.
@@ -82,8 +86,10 @@ export async function readWorktrees(path) {
 }
 
 // Where worktrees live: next to the repository, as <repository>-<name>, and in Orca's folder.
-// A new folder is left alone: a worktree may be on its way into it.
-function readEmptyFolders(path, worktrees) {
+// A new folder is left alone: a worktree may be on its way into it. A relative path, such as ".",
+// has no name and no parent of its own: it is resolved first.
+export function readEmptyFolders(given, worktrees) {
+  const path = resolve(given);
   const name = basename(path);
   const inside = (folder, keep) => (existsSync(folder) ? readdirSync(folder, { withFileTypes: true }) : []).filter((e) => e.isDirectory() && keep(e.name)).map((e) => join(folder, e.name));
   const known = new Set(worktrees.map((w) => w.path.toLowerCase()));
@@ -95,7 +101,8 @@ function readEmptyFolders(path, worktrees) {
 
 // With `mayBeStale`, a fetch that fails, such as while the watcher fetches the same repository, leaves
 // the branches as they were.
-export async function readFacts(path, me, { mayBeStale = false } = {}) {
+export async function readFacts(given, me, { mayBeStale = false } = {}) {
+  const path = resolve(given); // the commands it decides run from other folders
   const gh = async (...args) => JSON.parse(await run('gh', args, path));
   let fresh = true;
   await run('git', ['fetch', '--quiet', '--prune'], path).catch((error) => {

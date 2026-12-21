@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ciState, decide, openSuggestions } from './decide.mjs';
 
@@ -63,8 +64,11 @@ test('one issue at a time, the oldest first', () => {
 
 test('a pull request is audited only when its CI finished well', () => {
   assert.equal(one({ openPulls: [pull()] }).kind, 'audit');
-  assert.equal(one({ openPulls: [pull({ checks: [] })] }).kind, 'audit');
+  assert.match(one({ openPulls: [pull()] }).what, /its CI finished, start the audit$/);
   assert.deepEqual(plan({ openPulls: [pull({ checks: [], quietMinutes: 1 })] }), []);
+  const none = one({ openPulls: [pull({ checks: [], quietMinutes: 3 })] });
+  assert.equal(none.kind, 'audit');
+  assert.match(none.what, /it has no CI, start the audit$/);
   assert.deepEqual(plan({ openPulls: [pull({ checks: [{ name: 'CI', status: 'QUEUED' }] })] }), []);
   assert.equal(one({ openPulls: [pull({ checks: [{ name: 'CI', status: 'COMPLETED', conclusion: 'FAILURE' }] })] }).kind, 'notice');
 });
@@ -100,16 +104,29 @@ test('it says when the suggestions of the audit have no answer', () => {
 });
 
 test('only the suggestions of the last commit that nobody answered count', () => {
+  const [c1, c2] = ['c'.repeat(40), 'd'.repeat(40)];
   const verdict = (commit, list) => `Audited with the rules.\r\n\r\n## audit-pr: no blocking findings\r\n\r\n- Commit: \`${commit}\`\r\n\r\n## Blocking\r\n\r\n1. not this\r\n\r\n## Suggestions\r\n\r\n${list}\r\n\r\n## Limits\r\n\r\n1. nor this`;
-  const two = verdict('c1', '1. **A** (`a:1`): x\r\n2. **B**: y');
-  const answer = '## Answer to the audit of `c1`\n\n| S1 |';
-  assert.equal(openSuggestions([two], 'c1'), 2);
-  assert.equal(openSuggestions([two, 'a comment'], 'c1'), 2);
-  assert.equal(openSuggestions([two, answer], 'c1'), 0);
-  assert.equal(openSuggestions([two, answer, two], 'c1'), 2);
-  assert.equal(openSuggestions([two], 'c2'), 0);
-  assert.equal(openSuggestions([verdict('c1', 'None.')], 'c1'), 0);
-  assert.equal(openSuggestions([], 'c1'), 0);
+  const two = verdict(c1, '1. **A** (`a:1`): x\r\n2. **B**: y');
+  const answer = `## Answer to the audit of \`${c1}\`\n\n| S1 |`;
+  assert.equal(openSuggestions([two], c1), 2);
+  assert.equal(openSuggestions([two, 'a comment'], c1), 2);
+  assert.equal(openSuggestions([two, answer], c1), 0);
+  assert.equal(openSuggestions([two, answer, two], c1), 2);
+  assert.equal(openSuggestions([two], c2), 0);
+  assert.equal(openSuggestions([verdict(c1, 'None.')], c1), 0);
+  assert.equal(openSuggestions([], c1), 0);
+});
+
+test('only the items of the template are counted, and only an answer to this commit clears them', () => {
+  const sha = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+  const verdict = (commit) => `## audit-pr: no blocking findings\n\n- Commit: \`${commit}\`\n\n## Suggestions\n\n1. **A** (\`a:1\`): it fails when\n   1. one\n   2. two\n2. **B**: y\n\n## Limits\n\n- none`;
+  const answer = (commit) => `## Answer to the audit of \`${commit}\`\n\n| S1 |`;
+  assert.equal(openSuggestions([verdict(sha)], sha), 2);
+  assert.equal(openSuggestions([verdict('0'.repeat(40)), verdict(sha), answer('0'.repeat(40))], sha), 2);
+  assert.equal(openSuggestions([verdict(sha), answer(sha.slice(0, 7))], sha), 0);
+  assert.equal(openSuggestions([verdict(sha), answer(sha.slice(0, 6))], sha), 2);
+  assert.equal(openSuggestions([verdict(sha), `\n\n${answer(sha)}`], sha), 0);
+  assert.equal(openSuggestions([verdict(sha), `A note.\n\n${answer(sha)}`], sha), 2);
 });
 
 test('drafts, forks and pull requests of others are left alone', () => {
@@ -159,4 +176,14 @@ test('it tells apart a board that cannot be read, one with other columns, and is
   assert.match(one({ board: { Open: 's' }, openIssues: todo }).what, /has no columns/);
   assert.match(one({ openIssues: [issue(1, ['quick-change'], { column: undefined })] }).what, /no open issue has a column/);
   assert.deepEqual(plan({ openIssues: [issue(1, [], { column: undefined }), issue(2, [])] }), []);
+});
+
+test('an answer made from the template of audit-pr starts with its heading, and clears the suggestions', () => {
+  const sha = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+  const template = readFileSync(new URL('../plugins/rr-dev/templates/audit-answer.md', import.meta.url), 'utf8');
+  // As the template says: fill in the commit and delete the comment.
+  const body = template.replace('<audited commit>', sha.slice(0, 9)).replace(/<!--[\s\S]*?-->\r?\n\r?\n/, '');
+  assert.match(body, /^## Answer to the audit of `[0-9a-f]+`\r?\n/);
+  const verdict = `## audit-pr: no blocking findings\n\n- Commit: \`${sha}\`\n\n## Suggestions\n\n1. **A**: x\n`;
+  assert.equal(openSuggestions([verdict, body], sha), 0);
 });

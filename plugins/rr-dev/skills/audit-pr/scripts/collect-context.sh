@@ -57,13 +57,26 @@ g diff --numstat --no-renames "$merge_base" "$head" > "$out/files.txt"
 [[ -s "$out/files.txt" ]] || die "#$pr has no changes against $base_ref"
 gh pr view "$pr" --json title,body -q '"# " + .title + "\n\n" + .body' > "$out/pr.md"
 : > "$out/issues.md"
-# By URL: an issue of another repository has the number of an unrelated one here.
+# By URL: an issue of another repository has the number of an unrelated one here. The verdict
+# quotes what it reads, and its readers may not see a private repository other than this one:
+# such an issue is not read, and not named.
 closes="$(gh pr view "$pr" --json closingIssuesReferences -q '.closingIssuesReferences[].url')" \
   || die "cannot read the issues #$pr closes"
+hidden=0
 for url in $closes; do
+  [[ "$url" =~ ^https://[^/]+/([^/]+/[^/]+)/issues/[0-9]+$ ]] || die "unexpected issue URL: $url"
+  owner_repo="${BASH_REMATCH[1]}"
+  if [[ "$(tr '[:upper:]' '[:lower:]' <<<"$owner_repo")" != "$(tr '[:upper:]' '[:lower:]' <<<"$repo")" ]]; then
+    visibility="$(gh repo view "$owner_repo" --json visibility -q .visibility 2>/dev/null)" || visibility=unknown
+    if [[ "$visibility" != PUBLIC ]]; then hidden=$((hidden + 1)); continue; fi
+  fi
   gh issue view "$url" --json url,title,body -q '"# \(.url) " + .title + "\n\n" + .body + "\n"' >> "$out/issues.md" \
     || die "cannot read issue $url"
 done
+if (( hidden )); then
+  printf '# Not read\n\n%s issue(s) of another repository that is not public: the readers of the verdict may not see them.\n' \
+    "$hidden" >> "$out/issues.md"
+fi
 
 # A private index instead of "git archive": the pull request cannot hide a file
 # from the snapshot with an export-ignore attribute. Links become plain files.
@@ -80,7 +93,7 @@ snapshot "$head" head
 # write one that looks like an answer.
 history=none
 gh api --paginate "repos/$repo/issues/$pr/comments?per_page=100" -q '.[]
-  | select(.user.login == "'"$me"'") | .body |= gsub("\r"; "")
+  | select(.user.login == "'"$me"'") | .body |= (gsub("\r"; "") | sub("^\\s+"; ""))
   | select(.body | test("^(\\*\\*)?Audited [^\n]*\n\n## audit-pr: |^## Answer to the audit of "))
   | "<!-- \(.created_at) -->\n\(.body)\n"' > "$out-history.md" || die "cannot read the comments of #$pr"
 if [[ -s "$out-history.md" ]]; then history="$(native "$out")-history.md"; else rm "$out-history.md"; fi

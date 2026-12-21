@@ -5,6 +5,7 @@
 //
 //   node watcher/status.mjs <path of a repository>...
 import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ciState, decide } from './decide.mjs';
 import { login, readFacts } from './facts.mjs';
 import { logFile, readStarted, readStopped } from './machine.mjs';
@@ -12,11 +13,13 @@ import { handoff, logged, nextLines, short, time } from './report.mjs';
 
 const SHOWN = ['Todo', 'In progress', 'In review'];
 
-const paths = process.argv.slice(2);
-if (!paths.length || paths.some((p) => p.startsWith('-'))) {
+const given = process.argv.slice(2);
+if (!given.length || given.some((p) => p.startsWith('-'))) {
   console.error('usage: node watcher/status.mjs <path of a repository>...');
   process.exit(1);
 }
+// As the scheduled watcher has them, so that "." finds what it logged under the full path.
+const paths = given.map((p) => resolve(p));
 
 function audit(pr) {
   const state = pr.checks.find((c) => c.context === 'audit-pr')?.state;
