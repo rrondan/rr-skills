@@ -184,6 +184,7 @@ Then answer in the pull request with `gh pr comment <PR number> -R <repo> --body
 Ask apart whether to publish the answer, with "Not taken" and the user's reason in each row they turned down:
 until there is an answer, the watcher keeps asking for one. Publish it only after a yes, with the reasons
 the user gave. Without that yes, publish nothing.
+
 If the user wants a suggestion fixed in this pull request instead, that is `/rr-dev:fix-pr`.
 
 ## Hand off
