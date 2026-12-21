@@ -39,7 +39,8 @@ function wanted(note) {
   const found = [];
   let under = null; // the key whose lines are being read
   for (const line of note.split(/\r?\n/)) {
-    const [, indent, bullet, rest] = /^(\s*)([-*] +)?(.*)$/.exec(line);
+    const [, indent, bullet, rest] = /^(\s*)([-*] +|\d+[.)] +)?(.*)$/.exec(line);
+    if (!line.trim()) continue; // a list goes on after a blank line
     const item = bullet && !under?.bullet && indent.length === under?.indent && !NOTE_KEY.test(rest);
     const inside = under && rest && (indent.length > under.indent || item);
     if (inside) {

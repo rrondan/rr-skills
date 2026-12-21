@@ -68,3 +68,10 @@ test('an error repeated on each run takes one line of the log', () => {
   const log = [at(0, 'me/r: done: a'), at(1, board), at(2, 'me/r: done: b'), at(3, board), at(4, board), at(5, board), ''].join('\n');
   assert.deepEqual(said(logged(log, 'me/r', '/r')), ['done: a', 'done: b', 'the board of issues: no access (4 times)']);
 });
+
+test('a blank line or a numbered list does not drop what waits', async () => {
+  const { path } = folder('Branch: main\nWaiting:\n\n- the first\n\n- the second\n- **Next**:\n  1. one\n  2) two\n');
+  assert.deepEqual(await notes(path), ['Waiting: the first', 'Waiting: the second', 'Next: one', 'Next: two']);
+  const margin = folder('Branch: main\nWaiting:\n1. the first\n2. the second\n');
+  assert.deepEqual(await notes(margin.path), ['Waiting: the first', 'Waiting: the second']);
+});
