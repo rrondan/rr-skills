@@ -57,9 +57,12 @@ g diff --numstat --no-renames "$merge_base" "$head" > "$out/files.txt"
 [[ -s "$out/files.txt" ]] || die "#$pr has no changes against $base_ref"
 gh pr view "$pr" --json title,body -q '"# " + .title + "\n\n" + .body' > "$out/pr.md"
 : > "$out/issues.md"
-for number in $(gh pr view "$pr" --json closingIssuesReferences -q '.closingIssuesReferences[].number'); do
-  gh issue view "$number" --json number,title,body -q '"# #\(.number) " + .title + "\n\n" + .body + "\n"' >> "$out/issues.md" \
-    || die "cannot read issue #$number"
+# By URL: an issue of another repository has the number of an unrelated one here.
+closes="$(gh pr view "$pr" --json closingIssuesReferences -q '.closingIssuesReferences[].url')" \
+  || die "cannot read the issues #$pr closes"
+for url in $closes; do
+  gh issue view "$url" --json url,title,body -q '"# \(.url) " + .title + "\n\n" + .body + "\n"' >> "$out/issues.md" \
+    || die "cannot read issue $url"
 done
 
 # A private index instead of "git archive": the pull request cannot hide a file
