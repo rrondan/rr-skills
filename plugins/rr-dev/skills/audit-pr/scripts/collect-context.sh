@@ -57,13 +57,39 @@ g diff --numstat --no-renames "$merge_base" "$head" > "$out/files.txt"
 [[ -s "$out/files.txt" ]] || die "#$pr has no changes against $base_ref"
 gh pr view "$pr" --json title,body -q '"# " + .title + "\n\n" + .body' > "$out/pr.md"
 : > "$out/issues.md"
-# By URL: an issue of another repository has the number of an unrelated one here.
+# By URL: an issue of another repository has the number of an unrelated one here. The verdict
+# quotes what it reads, and its readers may not see a private repository other than this one:
+# such an issue is not read, and not named.
 closes="$(gh pr view "$pr" --json closingIssuesReferences -q '.closingIssuesReferences[].url')" \
   || die "cannot read the issues #$pr closes"
+# With the host: another GitHub may have a repository of the same owner and name.
+lower() { tr '[:upper:]' '[:lower:]' <<<"$1"; }
+repo_url="$(gh repo view --json url -q .url)" || die "cannot read the URL of $repo"
+# A visibility that cannot be read, such as without network, is not taken for public either.
+private=0
+unknown=0
 for url in $closes; do
+  [[ "$url" =~ ^https://[^/]+/[^/]+/[^/]+/issues/[0-9]+$ ]] || die "unexpected issue URL: $url"
+  issue_repo="${url%/issues/*}"
+  if [[ "$(lower "$issue_repo")" != "$(lower "$repo_url")" ]]; then
+    visibility="$(gh repo view "$issue_repo" --json visibility -q .visibility 2>/dev/null)" || visibility=""
+    if [[ -z "$visibility" ]]; then unknown=$((unknown + 1)); continue; fi
+    if [[ "$visibility" != PUBLIC ]]; then private=$((private + 1)); continue; fi
+  fi
   gh issue view "$url" --json url,title,body -q '"# \(.url) " + .title + "\n\n" + .body + "\n"' >> "$out/issues.md" \
     || die "cannot read issue $url"
 done
+if (( private + unknown )); then
+  {
+    printf '# Not read\n\n'
+    if (( private )); then
+      printf '%s issue(s) of another repository that is not public: the readers of the verdict may not see them.\n' "$private"
+    fi
+    if (( unknown )); then
+      printf '%s issue(s) of another repository whose visibility could not be read: they are left out to be safe.\n' "$unknown"
+    fi
+  } >> "$out/issues.md"
+fi
 
 # A private index instead of "git archive": the pull request cannot hide a file
 # from the snapshot with an export-ignore attribute. Links become plain files.
@@ -80,7 +106,7 @@ snapshot "$head" head
 # write one that looks like an answer.
 history=none
 gh api --paginate "repos/$repo/issues/$pr/comments?per_page=100" -q '.[]
-  | select(.user.login == "'"$me"'") | .body |= gsub("\r"; "")
+  | select(.user.login == "'"$me"'") | .body |= (gsub("\r"; "") | sub("^\\s+"; ""))
   | select(.body | test("^(\\*\\*)?Audited [^\n]*\n\n## audit-pr: |^## Answer to the audit of "))
   | "<!-- \(.created_at) -->\n\(.body)\n"' > "$out-history.md" || die "cannot read the comments of #$pr"
 if [[ -s "$out-history.md" ]]; then history="$(native "$out")-history.md"; else rm "$out-history.md"; fi

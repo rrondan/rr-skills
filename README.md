@@ -176,7 +176,7 @@ It is not part of the plugin, and it needs Node, `gh` and Orca.
 | It sees | It does |
 |---|---|
 | Your issue in the column **Todo** of the repository's board, with the label `quick-change` or `spec` | Move it to **In progress** and start that skill in a new worktree. One at a time: the next one waits while another is in In progress or In review |
-| Your pull request with its CI finished and no audit of its last commit | Start `audit-pr`, twice at most for each pull request |
+| Your pull request with its CI finished, or with no checks 3 minutes after its last change, and no audit of its last commit | Start `audit-pr`, twice at most for each pull request |
 | An audit that blocks | Start `fix-pr`, which asks before changing anything |
 | An audit that does not block | Tell you that you can merge, and if its suggestions still wait for your answer. It never merges |
 | A CI that fails, a conflict, an issue of somebody else | Tell you |
@@ -189,7 +189,7 @@ what the watcher would do next, and the last lines of its log. It changes nothin
 watcher runs. A coordinating session can read it instead of waiting for reports:
 
 ```bash
-node watcher/status.mjs <path of a repository>...
+node watcher/status.mjs <path of a repository>...    # "." works as well as the full path
 ```
 
 To run it every five minutes on Windows, only for the repositories you name, and to stop it:

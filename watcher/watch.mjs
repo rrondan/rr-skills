@@ -3,17 +3,20 @@
 // Without --run it is a simulation: it prints the commands and runs none of them.
 //
 //   node watcher/watch.mjs [--run] <path of a repository>...
+import { resolve } from 'node:path';
 import { act, trackFailure } from './act.mjs';
 import { decide } from './decide.mjs';
 import { login, readFacts, run } from './facts.mjs';
 import { log, notify, openState, runCommand, tellStopped } from './machine.mjs';
 
 const real = process.argv[2] === '--run';
-const paths = process.argv.slice(real ? 3 : 2);
-if (!paths.length || paths.some((p) => p.startsWith('-'))) {
+const given = process.argv.slice(real ? 3 : 2);
+if (!given.length || given.some((p) => p.startsWith('-'))) {
   console.error('usage: node watcher/watch.mjs [--run] <path of a repository>...');
   process.exit(1);
 }
+// A failed read is logged under its path: the full one, whatever was typed.
+const paths = given.map((p) => resolve(p));
 // In the real mode nobody is looking at the screen.
 if (real) {
   process.on('uncaughtException', (error) => {

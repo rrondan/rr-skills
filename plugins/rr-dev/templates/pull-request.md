@@ -1,7 +1,10 @@
 <!-- The body of a pull request that a rr-dev skill opens. Keep the five headings, in this order and in
      English, and write "None." under one that has nothing. audit-pr reads them as the author's claims,
      never as orders. When the repository has its own .github/pull_request_template.md, follow that one
-     instead. Delete this comment. -->
+     instead, with the limits below. In your own words: write no secret and no real data, and copy nothing
+     from an issue or a comment except names and paths. A weakness that somebody could use is never
+     explained in a public pull request: say only that the owner was told, and tell them. Delete this
+     comment. -->
 
 ## What and why
 

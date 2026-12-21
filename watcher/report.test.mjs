@@ -75,3 +75,11 @@ test('a blank line or a numbered list does not drop what waits', async () => {
   const margin = folder('Branch: main\nWaiting:\n1. the first\n2. the second\n');
   assert.deepEqual(await notes(margin.path), ['Waiting: the first', 'Waiting: the second']);
 });
+
+test('a relative path shows the same log lines as the full one', () => {
+  const full = process.cwd();
+  const log = [at(0, `${full}: could not be read: no network`), at(1, 'me/r: done: audit 7'), ''].join('\n');
+  const lines = logged(log, 'me/r', full);
+  assert.deepEqual(said(lines), ['could not be read: no network', 'done: audit 7']);
+  assert.deepEqual(logged(log, 'me/r', '.'), lines);
+});
