@@ -4,12 +4,11 @@
 // It reads and changes nothing, and it runs while the watcher runs.
 //
 //   node watcher/status.mjs <path of a repository>...
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { ciState, decide } from './decide.mjs';
 import { login, readFacts } from './facts.mjs';
 import { logFile, readStarted } from './machine.mjs';
-import { nextLines, short, time } from './report.mjs';
+import { handoff, nextLines, short, time } from './report.mjs';
 
 const SHOWN = ['Todo', 'In progress', 'In review'];
 const LOGGED = 4;
@@ -18,19 +17,6 @@ const paths = process.argv.slice(2);
 if (!paths.length || paths.some((p) => p.startsWith('-'))) {
   console.error('usage: node watcher/status.mjs <path of a repository>...');
   process.exit(1);
-}
-
-// The lines of a hand-off note that say what comes next and what waits for the owner, with its
-// date: an old note may no longer be true.
-function handoff(path) {
-  const file = join(path, '.rr', 'handoff.md');
-  if (!existsSync(file)) return [];
-  const written = `note of ${time(statSync(file).mtime.toISOString())}`;
-  return [written, ...readFileSync(file, 'utf8')
-    .split(/\r?\n/)
-    .map((l) => /^\s*-?\s*\*{0,2}(Next|Waiting)\*{0,2}:\s*(.+)/.exec(l))
-    .filter(Boolean)
-    .map(([, key, text]) => `${key}: ${short(text, 110)}`)];
 }
 
 function logged(slug) {
@@ -85,7 +71,7 @@ for (const [index, result] of results.entries()) {
   if (!facts.openPulls.length) out('No open pull requests');
 
   for (const worktree of facts.worktrees) {
-    const notes = handoff(worktree.path);
+    const notes = await handoff(worktree.path);
     const unsaved = worktree.unsaved.length ? ` (${worktree.unsaved.length} unsaved)` : '';
     if (!notes.length && worktree.main && !unsaved) continue;
     out(`${worktree.main ? 'Main folder' : 'Worktree'} on ${worktree.branch ?? 'no branch'}${unsaved}`);

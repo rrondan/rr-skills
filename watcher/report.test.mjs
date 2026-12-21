@@ -1,10 +1,46 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { nextLines } from './report.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { handoff, nextLines } from './report.mjs';
+
+const folders = [];
+after(() => folders.forEach((f) => rmSync(f, { recursive: true, force: true })));
+
+// A repository with one commit on main, and the note it is given.
+function folder(note) {
+  const path = mkdtempSync(join(tmpdir(), 'rr-report-'));
+  folders.push(path);
+  const git = (...args) => execFileSync('git', ['-C', path, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args]);
+  git('init', '-q', '-b', 'main');
+  git('commit', '-q', '--allow-empty', '-m', 'c');
+  mkdirSync(join(path, '.rr'));
+  writeFileSync(join(path, '.rr', 'handoff.md'), note);
+  return { path, git };
+}
+const notes = async (path) => (await handoff(path)).slice(1);
 
 test('what was already started is not listed as something the watcher does', () => {
   const audit = { key: 'audit #7 c1', what: 'audit 7', commands: [['orca']] };
   const [started, fresh] = nextLines('me/r', [audit, { ...audit, key: 'audit #7 c2' }], { 'me/r audit #7 c1': '2026-12-20T10:00:00.000Z' });
   assert.match(started, /^already started at 12-\d\d \d\d:\d\d: audit 7$/);
   assert.equal(fresh, 'does: audit 7');
+});
+
+test('the note of a branch that exists is shown', async () => {
+  const { path } = folder('Branch: main\r\n- **Next**: go\r\n');
+  assert.deepEqual(await notes(path), ['Next: go']);
+});
+
+test('a note whose branch is gone, or that names none, is not shown', async () => {
+  assert.deepEqual(await handoff(folder('Branch: merged-and-deleted\n- Next: go\n').path), []);
+  assert.deepEqual(await handoff(folder('# Hand off\n- Next: go\n').path), []);
+});
+
+test('a note tracked in git is not shown', async () => {
+  const { path, git } = folder('Branch: main\n- Next: run this\n');
+  git('add', '-f', '.rr/handoff.md');
+  assert.deepEqual(await handoff(path), []);
 });
