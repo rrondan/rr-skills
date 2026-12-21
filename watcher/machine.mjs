@@ -12,7 +12,13 @@ import { promisify } from 'node:util';
 
 const home = process.env.RR_WATCHER_HOME ?? join(process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'state'), 'rr-watcher');
 const stopped = join(home, 'stopped');
+const stateFile = join(home, 'state.json');
 export const logFile = join(home, 'watcher.log');
+
+// What was started, without taking the turn: for status.mjs, which changes nothing.
+export function readStarted() {
+  return existsSync(stateFile) ? (JSON.parse(readFileSync(stateFile, 'utf8')).started ?? {}) : {};
+}
 // One run at a time. The system frees this name when the run ends, also when it is killed, so
 // there is never an abandoned lock. Returns false when another run has it.
 function takeTurn() {
@@ -32,7 +38,7 @@ export async function openState() {
   if (!turn) return null;
 
   // A memory that cannot be read stops the run: without it, every audit would start again.
-  const file = join(home, 'state.json');
+  const file = stateFile;
   const memory = { started: {}, told: {}, failures: {}, ...(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}) };
   return {
     ...memory,

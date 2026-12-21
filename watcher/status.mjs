@@ -8,7 +8,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ciState, decide } from './decide.mjs';
 import { login, readFacts } from './facts.mjs';
-import { logFile } from './machine.mjs';
+import { logFile, readStarted } from './machine.mjs';
+import { nextLines, short, time } from './report.mjs';
 
 const SHOWN = ['Todo', 'In progress', 'In review'];
 const LOGGED = 4;
@@ -18,8 +19,6 @@ if (!paths.length || paths.some((p) => p.startsWith('-'))) {
   console.error('usage: node watcher/status.mjs <path of a repository>...');
   process.exit(1);
 }
-const short = (text, size = 70) => (text.length > size ? `${text.slice(0, size - 1)}…` : text);
-const time = (iso) => new Date(iso).toLocaleString('sv').slice(5, 16);
 
 // The lines of a hand-off note that say what comes next and what waits for the owner, with its
 // date: an old note may no longer be true.
@@ -53,6 +52,12 @@ function audit(pr) {
 const me = await login();
 const results = await Promise.allSettled(paths.map((path) => readFacts(path, me, { mayBeStale: true })));
 console.log(`State at ${time(new Date().toISOString())}`);
+let started = {};
+try {
+  started = readStarted();
+} catch (error) {
+  console.log(`The watcher's memory cannot be read: ${error.message}`);
+}
 for (const [index, result] of results.entries()) {
   if (result.status === 'rejected') {
     console.log(`\n${paths[index]}: could not be read: ${(result.reason.stderr?.trim() || result.reason.message).split('\n')[0]}`);
@@ -89,7 +94,7 @@ for (const [index, result] of results.entries()) {
 
   const next = decide(facts);
   out(next.length ? 'The watcher, next:' : 'The watcher, next: nothing');
-  for (const action of next) out(`  ${action.commands.length ? 'does' : 'tells'}: ${short(action.what, 110)}`);
+  for (const line of nextLines(facts.repo.slug, next, started)) out(`  ${line}`);
   const done = logged(facts.repo.slug);
   if (done.length) out('Its log:');
   for (const line of done) out(`  ${line}`);
