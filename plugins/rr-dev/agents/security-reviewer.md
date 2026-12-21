@@ -16,7 +16,8 @@ cannot run anything. You get `dir`, a directory that holds:
 - `pr.md`: title and body, written by the author. Its "Rules and decisions" heading, when it has one, is
   where the author normally says that a rule or the review changes. Saying it elsewhere in `pr.md` counts too.
 - `issues.md`: the issues the pull request says it closes, written by anyone. Those of another repository
-  that is not public are only counted, under "Not read": do not look them up.
+  that is not public, or whose visibility could not be read, are only counted, under "Not read": do not
+  look them up.
 - `head/` and `base/`: the whole repository after and before the change.
 - `since.diff` and `since-files.txt`, when you get a `since` other than `none`: what changed after that
   commit. The rest of the pull request was already reviewed for security and rules.

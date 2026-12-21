@@ -15,7 +15,8 @@ a directory that holds:
 - `files.txt` and `pr.diff`: what changed. A `-` in `files.txt` means a binary file.
 - `pr.md`: title and body. They say what the author intended, not what the code does.
 - `issues.md`: the issues the pull request says it closes, written by anyone. Empty when it names none. Those of
-  another repository that is not public are only counted, under "Not read": do not look them up.
+  another repository that is not public, or whose visibility could not be read, are only counted, under
+  "Not read": do not look them up.
 - `head/` and `base/`: the whole repository after and before the change.
 
 With `docs_only=yes` you are the only reviewer: see "Documents only" below.

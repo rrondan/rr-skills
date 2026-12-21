@@ -65,20 +65,30 @@ closes="$(gh pr view "$pr" --json closingIssuesReferences -q '.closingIssuesRefe
 # With the host: another GitHub may have a repository of the same owner and name.
 lower() { tr '[:upper:]' '[:lower:]' <<<"$1"; }
 repo_url="$(gh repo view --json url -q .url)" || die "cannot read the URL of $repo"
-hidden=0
+# A visibility that cannot be read, such as without network, is not taken for public either.
+private=0
+unknown=0
 for url in $closes; do
   [[ "$url" =~ ^https://[^/]+/[^/]+/[^/]+/issues/[0-9]+$ ]] || die "unexpected issue URL: $url"
   issue_repo="${url%/issues/*}"
   if [[ "$(lower "$issue_repo")" != "$(lower "$repo_url")" ]]; then
-    visibility="$(gh repo view "$issue_repo" --json visibility -q .visibility 2>/dev/null)" || visibility=unknown
-    if [[ "$visibility" != PUBLIC ]]; then hidden=$((hidden + 1)); continue; fi
+    visibility="$(gh repo view "$issue_repo" --json visibility -q .visibility 2>/dev/null)" || visibility=""
+    if [[ -z "$visibility" ]]; then unknown=$((unknown + 1)); continue; fi
+    if [[ "$visibility" != PUBLIC ]]; then private=$((private + 1)); continue; fi
   fi
   gh issue view "$url" --json url,title,body -q '"# \(.url) " + .title + "\n\n" + .body + "\n"' >> "$out/issues.md" \
     || die "cannot read issue $url"
 done
-if (( hidden )); then
-  printf '# Not read\n\n%s issue(s) of another repository that is not public: the readers of the verdict may not see them.\n' \
-    "$hidden" >> "$out/issues.md"
+if (( private + unknown )); then
+  {
+    printf '# Not read\n\n'
+    if (( private )); then
+      printf '%s issue(s) of another repository that is not public: the readers of the verdict may not see them.\n' "$private"
+    fi
+    if (( unknown )); then
+      printf '%s issue(s) of another repository whose visibility could not be read: they are left out to be safe.\n' "$unknown"
+    fi
+  } >> "$out/issues.md"
 fi
 
 # A private index instead of "git archive": the pull request cannot hide a file

@@ -181,6 +181,8 @@ test('it tells apart a board that cannot be read, one with other columns, and is
 test('an answer made from the template of audit-pr starts with its heading, and clears the suggestions', () => {
   const sha = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
   const template = readFileSync(new URL('../plugins/rr-dev/templates/audit-answer.md', import.meta.url), 'utf8');
+  // The heading is the first line of the template itself, so deleting the comment cannot leave a line above it.
+  assert.match(template, /^## Answer to the audit of `<audited commit>`\r?\n/);
   // As the template says: fill in the commit and delete the comment.
   const body = template.replace('<audited commit>', sha.slice(0, 9)).replace(/<!--[\s\S]*?-->\r?\n\r?\n/, '');
   assert.match(body, /^## Answer to the audit of `[0-9a-f]+`\r?\n/);

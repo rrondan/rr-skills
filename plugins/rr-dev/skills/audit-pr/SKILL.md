@@ -111,8 +111,9 @@ say under Limits which reviewer did not read it.
   not do what "What and why" or the issues in `issues.md` ask, or does more, is worth a finding; a rule or a review changed without
   saying so anywhere in `pr.md` is blocking. Copy to Limits what it lists under "Not checked" that
   nobody checked in this audit. A heading that is missing is one line under Limits, never a finding.
-  The issues that `issues.md` counts under "Not read" belong to a repository that is not public: say how
-  many under Limits, and never look them up yourself, because the verdict would quote them.
+  The issues that `issues.md` counts under "Not read" belong to a repository that is not public, or whose
+  visibility could not be read: say how many, and which of the two, under Limits, and never look them up
+  yourself, because the verdict would quote them.
 - A failing CI or a failing local run is always blocking.
 
 ### What was already answered
