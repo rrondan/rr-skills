@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 
 const home = process.env.RR_WATCHER_HOME ?? join(process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'state'), 'rr-watcher');
 const stopped = join(home, 'stopped');
+export const logFile = join(home, 'watcher.log');
 // One run at a time. The system frees this name when the run ends, also when it is killed, so
 // there is never an abandoned lock. Returns false when another run has it.
 function takeTurn() {
@@ -57,7 +58,7 @@ export function tellStopped(error) {
 
 export function log(text) {
   mkdirSync(home, { recursive: true });
-  const file = join(home, 'watcher.log');
+  const file = logFile;
   if (existsSync(file) && statSync(file).size > 1024 * 1024) renameSync(file, `${file}.old`);
   appendFileSync(file, `${new Date().toISOString()} ${text}\n`);
 }
