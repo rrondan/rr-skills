@@ -140,6 +140,19 @@ fails, with a screenshot or a file for each one.
 The project needs its own skill to drive the app on throwaway data, `.claude/skills/verify/SKILL.md`.
 Without it, this one stops.
 
+## The same formats everywhere
+
+What the skills write for people and for each other has one shape, in `plugins/rr-dev/templates/`:
+
+| Template | Written by | Read by |
+|---|---|---|
+| `pull-request.md`: What and why, Rules and decisions, Checks, Not checked, Left out | `quick-change`, `qa-feature`, `fix-pr --new-branch` | `audit-pr`, which checks the claims against the diff and the issues the pull request closes |
+| `audit-answer.md`: one row for each finding | `fix-pr`, `audit-pr` | the next audit, which leaves out what was answered; the watcher |
+| `issue.md`: from where, what goes wrong, expected, test | `audit-pr`, after your yes | `quick-change`, the watcher |
+| `handoff.md`: Work, Done, Next, Waiting, Facts | every skill | the hook at the start of a session; `watcher/status.mjs` |
+
+A repository's own `.github/pull_request_template.md` takes the place of `pull-request.md`.
+
 ## Between sessions
 
 A long session costs more with each message, because every message reads the whole conversation again.

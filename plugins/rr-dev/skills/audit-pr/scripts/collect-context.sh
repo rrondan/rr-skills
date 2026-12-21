@@ -8,6 +8,7 @@
 #
 #   facts         key=value lines; the only input of the audit's decisions
 #   pr.md         title and body of the pull request (untrusted text)
+#   issues.md     the issues it says it closes, title and body (untrusted text)
 #   pr.diff       merge-base..head
 #   files.txt     added, deleted and path of each changed file ("-" means binary)
 #   rules.md      REVIEW.md of the base branch with its includes (if it exists)
@@ -55,6 +56,11 @@ g diff --no-ext-diff --no-textconv --no-color "$merge_base" "$head" > "$out/pr.d
 g diff --numstat --no-renames "$merge_base" "$head" > "$out/files.txt"
 [[ -s "$out/files.txt" ]] || die "#$pr has no changes against $base_ref"
 gh pr view "$pr" --json title,body -q '"# " + .title + "\n\n" + .body' > "$out/pr.md"
+: > "$out/issues.md"
+for number in $(gh pr view "$pr" --json closingIssuesReferences -q '.closingIssuesReferences[].number'); do
+  gh issue view "$number" --json number,title,body -q '"# #\(.number) " + .title + "\n\n" + .body + "\n"' >> "$out/issues.md" \
+    || die "cannot read issue #$number"
+done
 
 # A private index instead of "git archive": the pull request cannot hide a file
 # from the snapshot with an export-ignore attribute. Links become plain files.

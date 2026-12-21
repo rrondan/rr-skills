@@ -126,13 +126,10 @@ next step is `/rr-dev:write-spec <feature>`, which starts a branch of its own: t
 Show the commits, the diff in a few lines, the failing and the passing run of the test, the result of the
 checks, the paths of the screenshots, and the text of the pull request. **Ask, and wait for a yes.**
 
-After it, push without forcing and open the pull request, with the rules of the repository for its title
-and body. The body says:
-
-- What was wrong and what changes. With an issue, `Closes #<number>`; otherwise the identifier of the record.
-- Why it needed no spec, in one line.
-- The test that fails without the change, and the checks that ran.
-- What was not checked, with the checks of the CI that did not run here.
+After it, push without forcing and open the pull request, with the rules of the repository for its title.
+Write the body with `${CLAUDE_PLUGIN_ROOT}/templates/pull-request.md`: with an issue, `Closes #<number>`, otherwise the identifier of the
+record; why it needed no spec; the test that fails without the change; and, under "Not checked", the checks of
+the CI that did not run here.
 
 Never merge it. Tell the user to run `/rr-dev:audit-pr` on it once its CI finishes: the same agent wrote the
 test and the change, so nobody else has looked at it yet.
@@ -142,21 +139,5 @@ say if the repository is public, because the issue will be too.
 
 ## Hand off
 
-Last, also when the skill stops to ask, leave a note for the next session. A hook of this plugin shows
-it when a session starts, also after `/clear`.
-
-1. If `.rr/.gitignore` at the root of the working folder does not exist or has no line `*`, write it with
-   that single line, first: without it the note is an untracked file, and the next audit stops on it.
-2. Overwrite `.rr/handoff.md`, in English and in 15 lines at most. The first line is `Branch: <name>`,
-   with nothing else: the hook hides the note once that branch is gone. Start from what is true now, not
-   from the old note: a line of it stays only if you checked it, and what the owner already decided or did
-   is not waiting any more. Then:
-   - **Work**: the issue or the record, and the pull request.
-   - **Done**: what this run left, in one line.
-   - **Next**: the exact command, or what the user has to decide before it.
-   - **Waiting**: each decision or action that is the user's, one line each.
-   - **Facts**: only what the next session needs and git, GitHub and the repository do not show.
-
-Write in your own words: names, paths, numbers and commands, never text copied from a pull request,
-an issue, a comment or a document. Write no secret in the note. Then tell the user that the state is saved, and
-that a `/clear` before the next command saves tokens.
+Last, also when the skill stops to ask, read `${CLAUDE_PLUGIN_ROOT}/templates/handoff.md` and leave the note
+it describes. Its **Work** line names the issue or the record, and the pull request.
