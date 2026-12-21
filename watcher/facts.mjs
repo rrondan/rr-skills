@@ -52,7 +52,7 @@ async function readBoard(gh, slug) {
   }
 }
 
-async function readWorktrees(path) {
+export async function readWorktrees(path) {
   const orca = await readOrca(path);
   const blocks = (await run('git', ['worktree', 'list', '--porcelain'], path)).split('\n\n');
   const main = blocks[0].split('\n')[0].slice('worktree '.length); // git lists it first
@@ -61,17 +61,19 @@ async function readWorktrees(path) {
       const value = (key) => block.split('\n').find((l) => l.startsWith(`${key} `))?.slice(key.length + 1);
       const worktree = { path: value('worktree'), branch: value('branch')?.replace('refs/heads/', ''), main: index === 0, unsaved: [] };
       worktree.orca = orca.has(plain(worktree.path)) || plain(worktree.path).includes('/orca/workspaces/');
-      if (worktree.main) return worktree;
       if (!existsSync(worktree.path)) return { ...worktree, unsaved: ['the folder is missing'] };
       // By content: a file whose only change is its line endings does not count.
       const [changed, untracked] = await Promise.all([
         run('git', ['diff', 'HEAD', '--numstat'], worktree.path),
         run('git', ['ls-files', '--others', '--exclude-standard'], worktree.path),
       ]);
+      const found = [...lines(changed).map((l) => l.split('\t')[2]), ...lines(untracked)];
+      // The main folder is never deleted: its ignored files are in no danger, and are not counted.
+      if (worktree.main) return { ...worktree, unsaved: [...new Set(found)] };
       // Notes that the skills leave for a later branch are ignored by git, and live only here.
       const notes = join(worktree.path, '.rr');
       const kept = existsSync(notes) ? readdirSync(notes).filter((f) => !['.gitignore', 'handoff.md'].includes(f)) : [];
-      worktree.unsaved = [...new Set([...lines(changed).map((l) => l.split('\t')[2]), ...lines(untracked), ...kept.map((f) => `.rr/${f}`), ...(await ownFiles(worktree.path, main))])];
+      worktree.unsaved = [...new Set([...found, ...kept.map((f) => `.rr/${f}`), ...(await ownFiles(worktree.path, main))])];
       return worktree;
     }),
   );
