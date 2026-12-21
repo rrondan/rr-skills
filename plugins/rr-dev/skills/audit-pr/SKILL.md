@@ -177,8 +177,12 @@ public issue: tell the user, and let them decide where it goes.
 - Do not assign it and do not move it on the board. It waits until the user chooses it.
 
 Then answer in the pull request with `gh pr comment <PR number> -R <repo> --body-file <file>`, following
-`${CLAUDE_PLUGIN_ROOT}/templates/audit-answer.md`. **Answer also when the user wants no issue**, with
-"Not taken" and the reason in each row: until there is an answer, the watcher keeps asking for one. End with the links to the issues and the comment.
+`${CLAUDE_PLUGIN_ROOT}/templates/audit-answer.md`. End with the links to the issues and the comment.
+
+**When there is no issue to create, or the user wants none**, a no to the issues is not a yes to a comment.
+Ask apart whether to publish the answer, with "Not taken" and the user's reason in each row they turned down:
+until there is an answer, the watcher keeps asking for one. Publish it only after a yes, with the reasons
+the user gave. Without that yes, publish nothing.
 If the user wants a suggestion fixed in this pull request instead, that is `/rr-dev:fix-pr`.
 
 ## Hand off
