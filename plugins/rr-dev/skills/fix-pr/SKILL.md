@@ -130,27 +130,11 @@ Then decide as the audit does:
 Show the commits, the result of the run, what your review found and the text of the answer. Then ask.
 
 After a yes, push without forcing. With `--new-branch`, open the pull request too, following the
-rules of the repository, and name the verdict it answers.
+rules of the repository for its title, with the body of `${CLAUDE_PLUGIN_ROOT}/templates/pull-request.md`, which names the verdict it
+answers.
 
-Answer in the audited pull request with `gh pr comment <PR number> --body-file <file>`, in English:
-
-```markdown
-## Answer to the audit of `<audited commit>`
-
-| Finding | Answer | Commit |
-|---|---|---|
-| B1 | Fixed: <what changed>. Test: <name>, fails without the fix | `<commit>` |
-| S2 | Does not hold: <evidence> | |
-| S3 | Not taken: <reason> | |
-| S4 | Holds. Left for after the merge: #<issue> | |
-
-Found by a review of these fixes before publishing: <each blocking problem fixed in step 6, with its commit, or leave this line out>
-
-Verification on `<last commit>`: <the commands and their exit codes, or leave this line out if nothing changed>
-```
-
-Every finding of the verdict gets one row, including the ones left out. Number the suggestions in
-the order of the verdict.
+Answer in the audited pull request with `gh pr comment <PR number> --body-file <file>`, following
+`${CLAUDE_PLUGIN_ROOT}/templates/audit-answer.md`: every finding of the verdict gets one row, including the ones left out.
 
 **With no fixes, the suggestions that wait are not recorded yet**, and a commit here would cost another
 audit. Offer to create their issues before the answer, as step 7 of
@@ -163,21 +147,5 @@ once its CI finishes. If there were none, say that the audit still counts.
 
 ## Hand off
 
-Last, also when the skill stops to ask, leave a note for the next session. A hook of this plugin shows
-it when a session starts, also after `/clear`.
-
-1. If `.rr/.gitignore` at the root of the working folder does not exist or has no line `*`, write it with
-   that single line, first: without it the note is an untracked file, and the next audit stops on it.
-2. Overwrite `.rr/handoff.md`, in English and in 15 lines at most. The first line is `Branch: <name>`,
-   with nothing else: the hook hides the note once that branch is gone. Start from what is true now, not
-   from the old note: a line of it stays only if you checked it, and what the owner already decided or did
-   is not waiting any more. Then:
-   - **Work**: the spec and the pull request.
-   - **Done**: what this run left, in one line.
-   - **Next**: the exact command, or what the user has to decide before it.
-   - **Waiting**: each decision or action that is the user's, one line each.
-   - **Facts**: only what the next session needs and git, GitHub and the repository do not show.
-
-Write in your own words: names, paths, numbers and commands, never text copied from a pull request,
-a comment or a document. Write no secret in the note. Then tell the user that the state is saved, and
-that a `/clear` before the next command saves tokens.
+Last, also when the skill stops to ask, read `${CLAUDE_PLUGIN_ROOT}/templates/handoff.md` and leave the note
+it describes. Its **Work** line names the spec, if the branch has one, and the pull request.
