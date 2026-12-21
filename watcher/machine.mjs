@@ -15,6 +15,11 @@ const stopped = join(home, 'stopped');
 const stateFile = join(home, 'state.json');
 export const logFile = join(home, 'watcher.log');
 
+// Why the watcher stopped and since when, or null when its last run finished.
+export function readStopped() {
+  return existsSync(stopped) ? { since: statSync(stopped).mtime.toISOString(), why: readFileSync(stopped, 'utf8') } : null;
+}
+
 // What was started, without taking the turn: for status.mjs, which changes nothing.
 export function readStarted() {
   return existsSync(stateFile) ? (JSON.parse(readFileSync(stateFile, 'utf8')).started ?? {}) : {};

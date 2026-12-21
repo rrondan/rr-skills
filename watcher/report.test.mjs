@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { handoff, nextLines } from './report.mjs';
+import { handoff, logged, nextLines } from './report.mjs';
 
 const folders = [];
 after(() => folders.forEach((f) => rmSync(f, { recursive: true, force: true })));
@@ -53,4 +53,18 @@ test('what waits is shown also as a list or on wrapped lines', async () => {
 test('a list at the margin belongs to the key above it', async () => {
   const { path } = folder('Branch: main\nWaiting:\n- the first\n- the second\nFacts: none\n');
   assert.deepEqual(await notes(path), ['Waiting: the first', 'Waiting: the second']);
+});
+
+const at = (minute, text) => `2026-12-20T10:0${minute}:00.000Z ${text}`;
+const said = (lines) => lines.map((l) => l.replace(/^\d\d-\d\d \d\d:\d\d /, ''));
+
+test('the log shows a read of the repository that failed, logged under its path', () => {
+  const log = [at(0, 'me/r: done: audit 7'), at(1, 'E:\\Dev\\r: could not be read: no network'), at(2, 'E:\\Dev\\r2: could not be read: other'), ''].join('\n');
+  assert.deepEqual(said(logged(log, 'me/r', 'e:/dev/r/')), ['done: audit 7', 'could not be read: no network']);
+});
+
+test('an error repeated on each run takes one line of the log', () => {
+  const board = 'me/r: the board of issues: no access';
+  const log = [at(0, 'me/r: done: a'), at(1, board), at(2, 'me/r: done: b'), at(3, board), at(4, board), at(5, board), ''].join('\n');
+  assert.deepEqual(said(logged(log, 'me/r', '/r')), ['done: a', 'done: b', 'the board of issues: no access (4 times)']);
 });

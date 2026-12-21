@@ -7,25 +7,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { ciState, decide } from './decide.mjs';
 import { login, readFacts } from './facts.mjs';
-import { logFile, readStarted } from './machine.mjs';
-import { handoff, nextLines, short, time } from './report.mjs';
+import { logFile, readStarted, readStopped } from './machine.mjs';
+import { handoff, logged, nextLines, short, time } from './report.mjs';
 
 const SHOWN = ['Todo', 'In progress', 'In review'];
-const LOGGED = 4;
 
 const paths = process.argv.slice(2);
 if (!paths.length || paths.some((p) => p.startsWith('-'))) {
   console.error('usage: node watcher/status.mjs <path of a repository>...');
   process.exit(1);
-}
-
-function logged(slug) {
-  if (!existsSync(logFile)) return [];
-  return readFileSync(logFile, 'utf8')
-    .split('\n')
-    .filter((l) => l.slice(25).startsWith(`${slug}: `))
-    .slice(-LOGGED)
-    .map((l) => `${time(l.slice(0, 24))} ${short(l.slice(25 + slug.length + 2), 110)}`);
 }
 
 function audit(pr) {
@@ -38,12 +28,15 @@ function audit(pr) {
 const me = await login();
 const results = await Promise.allSettled(paths.map((path) => readFacts(path, me, { mayBeStale: true })));
 console.log(`State at ${time(new Date().toISOString())}`);
+const stopped = readStopped();
+if (stopped) console.log(`The watcher stopped at ${time(stopped.since)} and has not finished a run: ${short(stopped.why, 110)}`);
 let started = {};
 try {
   started = readStarted();
 } catch (error) {
   console.log(`The watcher's memory cannot be read: ${error.message}`);
 }
+const log = existsSync(logFile) ? readFileSync(logFile, 'utf8') : '';
 for (const [index, result] of results.entries()) {
   if (result.status === 'rejected') {
     console.log(`\n${paths[index]}: could not be read: ${(result.reason.stderr?.trim() || result.reason.message).split('\n')[0]}`);
@@ -81,7 +74,7 @@ for (const [index, result] of results.entries()) {
   const next = decide(facts);
   out(next.length ? 'The watcher, next:' : 'The watcher, next: nothing');
   for (const line of nextLines(facts.repo.slug, next, started)) out(`  ${line}`);
-  const done = logged(facts.repo.slug);
+  const done = logged(log, facts.repo.slug, paths[index]);
   if (done.length) out('Its log:');
   for (const line of done) out(`  ${line}`);
 }

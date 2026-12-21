@@ -54,3 +54,25 @@ function wanted(note) {
   }
   return found;
 }
+
+const LOGGED = 4;
+
+// The last things the log says about a repository. A read that failed is logged under the path,
+// as the watcher was given it. What repeats on each run takes one line, with the last time.
+export function logged(log, slug, path) {
+  const plain = (text) => text.replaceAll('\\', '/').toLowerCase();
+  const names = [`${slug}: `, `${plain(path).replace(/\/+$/, '')}: `];
+  const said = new Map(); // text → when and how often, in the order of the last time
+  for (const line of log.split('\n')) {
+    const entry = line.slice(25).trimEnd();
+    const name = names.find((n) => plain(entry).startsWith(plain(n)));
+    if (!name) continue;
+    const text = entry.slice(name.length);
+    const times = (said.get(text)?.times ?? 0) + 1;
+    said.delete(text);
+    said.set(text, { at: line.slice(0, 24), times });
+  }
+  return [...said]
+    .slice(-LOGGED)
+    .map(([text, { at, times }]) => `${time(at)} ${short(text, 110)}${times > 1 ? ` (${times} times)` : ''}`);
+}
