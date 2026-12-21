@@ -62,6 +62,8 @@ export async function readWorktrees(path) {
       const worktree = { path: value('worktree'), branch: value('branch')?.replace('refs/heads/', ''), main: index === 0, unsaved: [] };
       worktree.orca = orca.has(plain(worktree.path)) || plain(worktree.path).includes('/orca/workspaces/');
       if (!existsSync(worktree.path)) return { ...worktree, unsaved: ['the folder is missing'] };
+      // The main entry of a bare repository has no files, and git refuses to look for changes there.
+      if (block.split('\n').includes('bare')) return worktree;
       // By content: a file whose only change is its line endings does not count.
       const [changed, untracked] = await Promise.all([
         run('git', ['diff', 'HEAD', '--numstat'], worktree.path),

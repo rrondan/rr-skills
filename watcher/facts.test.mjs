@@ -20,3 +20,13 @@ test('unsaved work in the main folder is counted', async () => {
   writeFileSync(join(path, 'b'), 'new\n');
   assert.deepEqual((await readWorktrees(path))[0].unsaved, ['a', 'b']);
 });
+
+test('a repository whose main entry is bare can be read', async () => {
+  const bare = join(path, 'bare.git');
+  const linked = join(path, 'linked');
+  execFileSync('git', ['clone', '-q', '--bare', path, bare]);
+  execFileSync('git', ['-C', bare, 'worktree', 'add', '-q', linked, 'main']);
+  const [main, worktree] = await readWorktrees(linked);
+  assert.deepEqual(main.unsaved, []);
+  assert.equal(worktree.branch, 'main');
+});
